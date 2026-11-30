@@ -20,8 +20,6 @@ import static uk.org.okapibarcode.util.Arrays.positionOf;
 
 import java.util.Locale;
 
-import uk.org.okapibarcode.graphics.Rectangle;
-
 /**
  * <p>Implements the Japanese Postal Code symbology as used to encode address
  * data for mail items in Japan. Valid input characters are digits 0-9,

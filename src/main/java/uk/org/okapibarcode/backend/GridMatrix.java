@@ -185,13 +185,18 @@ public class GridMatrix extends Symbol {
         NULL, GM_NUMBER, GM_LOWER, GM_UPPER, GM_MIXED, GM_CONTROL, GM_BYTE, GM_CHINESE
     }
 
+    // user-specified values and settings
+
+    private int preferredVersion = 0;
+    private int preferredEccLevel = -1;
+
+    // internal state calculated during encoding
+
     private StringBuilder binary;
     private int[] word = new int[1460];
     private boolean[] grid;
     private Mode appxDnextSection = Mode.NULL;
     private Mode appxDlastSection = Mode.NULL;
-    private int preferredVersion = 0;
-    private int preferredEccLevel = -1;
 
     /**
      * Creates a new instance.

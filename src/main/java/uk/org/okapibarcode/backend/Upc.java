@@ -80,9 +80,14 @@ public class Upc extends Symbol {
         "ABABAB", "ABABBA", "ABBABA"
     };
 
+    // user-specified values and settings
+
     private Mode mode;
     private boolean showCheckDigit = true;
     private int guardPatternExtraHeight = 5;
+
+    // internal state calculated during encoding
+
     private boolean linkageFlag;
     private EanUpcAddOn addOn;
 

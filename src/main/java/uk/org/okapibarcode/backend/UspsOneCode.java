@@ -21,7 +21,6 @@ import static uk.org.okapibarcode.backend.HumanReadableLocation.TOP;
 
 import java.math.BigInteger;
 
-import uk.org.okapibarcode.graphics.Rectangle;
 import uk.org.okapibarcode.graphics.TextAlignment;
 import uk.org.okapibarcode.graphics.TextBox;
 

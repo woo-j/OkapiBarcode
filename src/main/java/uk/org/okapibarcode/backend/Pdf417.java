@@ -56,20 +56,6 @@ public class Pdf417 extends Symbol {
         FALSE, TEX, BYT, NUM
     }
 
-    private int[] codeWords = new int[2700];
-    private int codeWordCount;
-    private Mode symbolMode;
-    private boolean forceByteCompaction;
-    private Integer columns;
-    private Integer rows;
-    private int preferredEccLevel = -1;
-    private String structuredAppendFileId = "000";
-    private int structuredAppendPosition = 1;
-    private int structuredAppendTotal = 1;
-    private String structuredAppendFileName;
-    private boolean structuredAppendIncludeSegmentCount;
-    private boolean structuredAppendForced;
-
     private static final int MAX_NUMERIC_COMPACTION_BLOCK_SIZE = 44;
 
     private static final int[] COEFRS = {
@@ -508,6 +494,25 @@ public class Pdf417 extends Symbol {
         718, 435
     };
 
+    // user-specified values and settings
+
+    private Mode symbolMode;
+    private Integer columns;
+    private Integer rows;
+    private int preferredEccLevel = -1;
+    private int structuredAppendPosition = 1;
+    private int structuredAppendTotal = 1;
+    private String structuredAppendFileId = "000";
+    private String structuredAppendFileName;
+    private boolean structuredAppendIncludeSegmentCount;
+    private boolean structuredAppendForced;
+    private boolean forceByteCompaction;
+
+    // internal state calculated during encoding
+
+    private int[] codeWords = new int[2700];
+    private int codeWordCount;
+
     /**
      * Creates a new instance, using mode {@link Mode#NORMAL}.
      */
@@ -534,6 +539,24 @@ public class Pdf417 extends Symbol {
     @Override
     public void setBarHeight(int barHeight) {
         super.setBarHeight(barHeight);
+    }
+
+    /**
+     * Sets the type of PDF417 symbol created. Defaults to {@link Mode#NORMAL}.
+     *
+     * @param mode the type of PDF417 symbol created
+     */
+    public void setMode(Mode mode) {
+        symbolMode = mode;
+    }
+
+    /**
+     * Returns the type of PDF417 symbol created. Defaults to {@link Mode#NORMAL}.
+     *
+     * @return the type of PDF417 symbol created
+     */
+    public Mode getMode() {
+        return symbolMode;
     }
 
     /**
@@ -579,6 +602,23 @@ public class Pdf417 extends Symbol {
     }
 
     /**
+     * Forces the use of the specified MicroPDF417 variant. Only valid
+     * when using {@link Mode#MICRO micro} mode.
+     *
+     * @param variant the MicroPDF417 variant to use
+     */
+    public void setVariant(int variant) {
+        if (symbolMode != Mode.MICRO) {
+            throw new IllegalArgumentException("Can only set variant when using MICRO mode.");
+        }
+        if (variant < 1 || variant > 34) {
+            throw new IllegalArgumentException("Variant must be between 1 and 34.");
+        }
+        this.columns = MICRO_VARIANTS[variant - 1];
+        this.rows = MICRO_VARIANTS[variant - 1 + 34];
+    }
+
+    /**
      * Set the amount of the symbol which is dedicated to error correction
      * codewords. The number of codewords of error correction data is
      * determined by 2<sup>(eccLevel + 1)</sup>. This attribute is ignored
@@ -600,23 +640,6 @@ public class Pdf417 extends Symbol {
      */
     public int getPreferredEccLevel() {
         return preferredEccLevel;
-    }
-
-    /**
-     * Forces the use of the specified MicroPDF417 variant. Only valid
-     * when using {@link Mode#MICRO micro} mode.
-     *
-     * @param variant the MicroPDF417 variant to use
-     */
-    public void setVariant(int variant) {
-        if (symbolMode != Mode.MICRO) {
-            throw new IllegalArgumentException("Can only set variant when using MICRO mode.");
-        }
-        if (variant < 1 || variant > 34) {
-            throw new IllegalArgumentException("Variant must be between 1 and 34.");
-        }
-        this.columns = MICRO_VARIANTS[variant - 1];
-        this.rows = MICRO_VARIANTS[variant - 1 + 34];
     }
 
     /**
@@ -766,24 +789,6 @@ public class Pdf417 extends Symbol {
      */
     public boolean getStructuredAppendForced() {
         return structuredAppendForced;
-    }
-
-    /**
-     * Sets the type of PDF417 symbol created. Defaults to {@link Mode#NORMAL}.
-     *
-     * @param mode the type of PDF417 symbol created
-     */
-    public void setMode(Mode mode) {
-        symbolMode = mode;
-    }
-
-    /**
-     * Returns the type of PDF417 symbol created. Defaults to {@link Mode#NORMAL}.
-     *
-     * @return the type of PDF417 symbol created
-     */
-    public Mode getMode() {
-        return symbolMode;
     }
 
     /**

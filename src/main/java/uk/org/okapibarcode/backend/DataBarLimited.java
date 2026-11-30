@@ -184,7 +184,6 @@ public class DataBarLimited extends Symbol {
         int[] check_elements = new int[14];
         int[] total_widths = new int[46];
         boolean bar_latch;
-        int writer;
         int check_digit = 0;
         int count = 0;
         String hrt;
@@ -367,7 +366,6 @@ public class DataBarLimited extends Symbol {
 
         StringBuilder bin = new StringBuilder();
         StringBuilder notbin = new StringBuilder();
-        writer = 0;
         bar_latch = false;
         for (i = 0; i < 46; i++) {
             for (j = 0; j < total_widths[i]; j++) {
@@ -378,7 +376,6 @@ public class DataBarLimited extends Symbol {
                     bin.append('0');
                     notbin.append('1');
                 }
-                writer++;
             }
             bar_latch = !bar_latch;
         }

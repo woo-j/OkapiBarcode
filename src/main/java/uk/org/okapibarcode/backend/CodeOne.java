@@ -107,7 +107,11 @@ public class CodeOne extends Symbol {
         C1_ASCII, C1_C40, C1_DECIMAL, C1_TEXT, C1_EDI, C1_BYTE
     }
 
+    // user-specified values and settings
+
     private Version preferredVersion = Version.NONE;
+
+    // internal state calculated during encoding
 
     private int[] data = new int[1500];
     private int[][] datagrid = new int[136][120];

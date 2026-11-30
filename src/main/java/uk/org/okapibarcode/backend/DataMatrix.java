@@ -134,7 +134,7 @@ public class DataMatrix extends Symbol {
     private boolean structuredAppendForced;
     private boolean separatorGs;
 
-    // internal state calculated when setContent() is called
+    // internal state calculated during encoding
 
     private int actualSize = -1;
     private int[] target = new int[2200];

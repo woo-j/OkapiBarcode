@@ -16,8 +16,6 @@
 
 package uk.org.okapibarcode.backend;
 
-import uk.org.okapibarcode.util.EciMode;
-
 import static uk.org.okapibarcode.util.Arrays.positionOf;
 import static uk.org.okapibarcode.util.Strings.binaryAppend;
 
@@ -26,6 +24,8 @@ import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+
+import uk.org.okapibarcode.util.EciMode;
 
 /**
  * <p>Implements QR Code bar code symbology According to ISO/IEC 18004:2015.
@@ -182,15 +182,20 @@ public class QrCode extends Symbol {
     /* The max number of symbols in a structured append sequence. */
     private static final int MAX_STRUCTURED_APPEND_SYMBOLS = 16;
 
-    protected int minVersion = 1;
+    // user-specified values and settings
+
     protected int preferredVersion;
     protected EccLevel preferredEccLevel = EccLevel.L;
-    protected boolean improveEccLevelIfPossible = true;
     protected boolean forceByteCompaction;
     protected int structuredAppendPosition = 1;
     protected int structuredAppendTotal = 1;
-    protected int structuredAppendParity = 0;
+    protected int structuredAppendParity;
     protected boolean structuredAppendForced;
+
+    // internal settings
+
+    protected int minVersion = 1;
+    protected boolean improveEccLevelIfPossible = true;
 
     /**
      * Creates a new instance.

@@ -74,9 +74,14 @@ public class DataBar14 extends Symbol {
         1, 1, 2, 5, 6, 1, 1, 2, 3, 8, 1, 1, 1, 5, 7, 1, 1, 1, 3, 9, 1, 1
     };
 
-    private boolean linkageFlag;
-    private int separatorHeight = 1;
+    // user-specified values and settings
+
     private Mode mode;
+    private int separatorHeight = 1;
+
+    // internal state calculated during encoding
+
+    private boolean linkageFlag;
 
     /**
      * Creates a new instance, using mode {@link Mode#LINEAR}.

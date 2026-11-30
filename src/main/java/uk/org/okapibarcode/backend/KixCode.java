@@ -20,8 +20,6 @@ import static uk.org.okapibarcode.util.Arrays.positionOf;
 
 import java.util.Locale;
 
-import uk.org.okapibarcode.graphics.Rectangle;
-
 /**
  * <p>Implements Dutch Post KIX Code as used by Royal Dutch TPG Post (Netherlands).
  *

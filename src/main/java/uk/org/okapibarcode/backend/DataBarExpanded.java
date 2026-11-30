@@ -106,9 +106,14 @@ public class DataBarExpanded extends Symbol {
         NUMERIC, ALPHA, ISOIEC, ANY_ENC, ALPHA_OR_ISO
     }
 
-    private boolean linkageFlag;
+    // user-specified values and settings
+
     private int preferredColumns = 2;
     private boolean stacked = true;
+
+    // internal state calculated during encoding
+
+    private boolean linkageFlag;
 
     public DataBarExpanded() {
         inputDataType = DataType.GS1;

@@ -77,7 +77,12 @@ public class Code128 extends Symbol {
         "114131", "311141", "411131", "211412", "211214", "211232", "2331112"
     };
 
+    // user-specified values and settings
+
     private CodeSet codeSet;
+
+    // internal state calculated during encoding
+
     private Composite compositeMode = Composite.OFF;
 
     /**
@@ -130,10 +135,6 @@ public class Code128 extends Symbol {
 
     protected void setCcc() {
         compositeMode = Composite.CCC;
-    }
-
-    public void unsetCc() {
-        compositeMode = Composite.OFF;
     }
 
     @Override

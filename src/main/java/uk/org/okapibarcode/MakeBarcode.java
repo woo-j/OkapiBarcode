@@ -202,7 +202,6 @@ public class MakeBarcode {
                 case 100: // Legacy
                     // Code 128
                     Code128 code128 = new Code128();
-                    code128.unsetCc();
                     if (settings.isDataGs1Mode() || (type == 16)) {
                         code128.setDataType(Symbol.DataType.GS1);
                     }

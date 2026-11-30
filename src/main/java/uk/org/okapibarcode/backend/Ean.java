@@ -67,8 +67,13 @@ public class Ean extends Symbol {
         "1123", "1222", "2212", "1141", "2311", "1321", "4111", "2131", "3121", "2113"
     };
 
+    // user-specified values and settings
+
     private Mode mode;
     private int guardPatternExtraHeight = 5;
+
+    // internal state calculated during encoding
+
     private boolean linkageFlag;
     private EanUpcAddOn addOn;
 

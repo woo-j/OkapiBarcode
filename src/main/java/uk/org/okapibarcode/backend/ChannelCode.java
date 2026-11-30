@@ -25,7 +25,11 @@ package uk.org.okapibarcode.backend;
  */
 public class ChannelCode extends Symbol {
 
+    // user-specified values and settings
+
     private int preferredNumberOfChannels = 3;
+
+    // internal state calculated during encoding
 
     private int[] space = new int[11];
     private int[] bar = new int[11];

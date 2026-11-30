@@ -18,7 +18,6 @@ package uk.org.okapibarcode.backend;
 
 import static uk.org.okapibarcode.util.Strings.deleteLastLine;
 
-import uk.org.okapibarcode.graphics.Rectangle;
 import uk.org.okapibarcode.graphics.TextBox;
 
 /**
@@ -44,7 +43,6 @@ public class UspsPackage extends Symbol {
         }
 
         Code128 code128 = new Code128();
-        code128.unsetCc();
         code128.setDataType(DataType.GS1);
         code128.setContent(content);
 

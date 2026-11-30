@@ -2451,7 +2451,6 @@ public class OkapiUI extends javax.swing.JFrame implements TreeSelectionListener
             case CODE_128:
             case CODE_128_HIBC:
                 Code128 code128 = new Code128();
-                code128.unsetCc();
                 if (useGS1Check.isSelected()) {
                     code128.setDataType(Symbol.DataType.GS1);
                 }

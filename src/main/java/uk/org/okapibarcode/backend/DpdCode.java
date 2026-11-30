@@ -89,7 +89,6 @@ public class DpdCode extends Symbol {
         encodeInfo = deleteLastLine(code128.encodeInfo); // remove shape count, our shape count is added later
     }
 
-    /** {@inheritDoc} */
     @Override
     protected int[] getCodewords() {
         return getPatternAsCodewords(6);

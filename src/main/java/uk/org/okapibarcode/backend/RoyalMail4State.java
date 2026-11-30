@@ -20,8 +20,6 @@ import static uk.org.okapibarcode.util.Arrays.positionOf;
 
 import java.util.Locale;
 
-import uk.org.okapibarcode.graphics.Rectangle;
-
 /**
  * <p>Encodes data according to the Royal Mail 4-State Country Code.
  *

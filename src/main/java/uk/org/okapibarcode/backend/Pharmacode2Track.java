@@ -16,8 +16,6 @@
 
 package uk.org.okapibarcode.backend;
 
-import uk.org.okapibarcode.graphics.Rectangle;
-
 /**
  * <p>Implements the Two-Track Pharmacode bar code symbology.
  *

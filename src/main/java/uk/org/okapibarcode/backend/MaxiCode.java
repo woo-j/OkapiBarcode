@@ -117,11 +117,16 @@ public class MaxiCode extends Symbol {
         16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 32, 33, 34, 35, 36
     };
 
+    // user-specified values and settings
+
     private int mode;
     private int structuredAppendPosition = 1;
     private int structuredAppendTotal = 1;
     private boolean structuredAppendForced;
     private String primaryData = "";
+
+    // internal state calculated during encoding
+
     private String postalCode; // modes 2 and 3 only
     private int country; // modes 2 and 3 only
     private int service; // modes 2 and 3 only

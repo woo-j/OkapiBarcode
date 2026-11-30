@@ -487,9 +487,20 @@ public class Composite extends Symbol {
         0, 3, 6, 0, 6, 0, 0, 0, 3, 6, 0, 6, 6, 0, 0, 6, 0, 0, 0, 0, 6, 6, 0, 3, 0, 0, 6, 0, 0, 0, 0, 6, 6, 0
     };
 
+    // user-specified values and settings
+
+    private LinearEncoding symbology = LinearEncoding.CODE_128;
+    private DataType linearDataType;
+    private String linearContent;
+    private CompositeMode userPreferredMode = CompositeMode.CC_A;
+    private Integer guardPatternExtraHeight; // for UPC and EAN only
+    private int separatorHeight = 1; // for all except UPC and EAN
+    private Integer preferredColumns; // for DataBar Expanded Stacked only
+
+    // internal state calculated during encoding
+
     private StringBuilder binary_string;
     private int ecc;
-    private LinearEncoding symbology = LinearEncoding.CODE_128;
     private int cc_width;
     private int[][] pwr928 = new int[69][7];
     private int[] codeWords = new int[900];
@@ -497,15 +508,9 @@ public class Composite extends Symbol {
     private int[] bitStr = new int[13];
     private int[] inputData;
     private CompositeMode cc_mode;
-    private DataType linearDataType;
-    private String linearContent;
-    private CompositeMode userPreferredMode = CompositeMode.CC_A;
     private int target_bitsize;
     private int remainder;
     private int linearWidth; // width of Code 128 linear
-    private Integer guardPatternExtraHeight; // for UPC and EAN only
-    private int separatorHeight = 1; // for all except UPC and EAN
-    private Integer preferredColumns; // for DataBar Expanded Stacked only
 
     public Composite() {
         inputDataType = Symbol.DataType.GS1;

@@ -69,7 +69,7 @@ public class MicroQrCode extends Symbol {
     private int preferredVersion;
     private EccMode preferredEccLevel = EccMode.L;
 
-    // internal state calculated when setContent() is called
+    // internal state calculated during encoding
 
     private qrMode[] inputMode;
     private StringBuilder binary;

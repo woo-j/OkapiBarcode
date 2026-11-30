@@ -52,9 +52,6 @@ import uk.org.okapibarcode.util.Gs1;
  */
 public abstract class Symbol {
 
-    // TODO: Setting attributes like module width, font size, etc should probably throw
-    // an exception if set *after* encoding has already been completed.
-
     // TODO: GS1 data is encoded slightly differently depending on whether [AI]data content
     // is used, or if FNC1 escape sequences are used. We may want to make sure that they
     // encode to the same output.
@@ -89,6 +86,7 @@ public abstract class Symbol {
     // user-specified values and settings
 
     protected DataType inputDataType = DataType.ECI;
+    protected int eciModeRequested = -1;
     protected boolean readerInit;
     protected int defaultHeight = 40;
     protected int quietZoneHorizontal = 0;
@@ -101,7 +99,7 @@ public abstract class Symbol {
     protected TextAlignment humanReadableAlignment = CENTER;
     protected boolean emptyContentAllowed = false;
 
-    // internal state calculated when setContent() is called
+    // internal state calculated during encoding
 
     protected String content;
     protected int eciMode = -1;
@@ -109,9 +107,9 @@ public abstract class Symbol {
     protected String readable = "";
     protected String[] pattern;
     protected int[] rowHeight;
-    protected int rowCount = 0;
-    protected int symbolHeight = 0;
-    protected int symbolWidth = 0;
+    protected int rowCount;
+    protected int symbolHeight;
+    protected int symbolWidth;
     protected StringBuilder encodeInfo = new StringBuilder();
     protected ArrayList< TextBox > texts = new ArrayList<>();        // note positions do not account for quiet zones (handled in renderers)
     protected ArrayList< Hexagon > hexagons = new ArrayList<>();     // note positions do not account for quiet zones (handled in renderers)
@@ -438,19 +436,19 @@ public abstract class Symbol {
         if (!valid) {
             throw new IllegalArgumentException("Unsupported ECI mode: " + eciMode);
         }
-        this.eciMode = eciMode;
+        this.eciModeRequested = eciMode;
     }
 
     /**
-     * Returns the ECI mode used by this symbol. The ECI mode is chosen automatically during encoding
-     * if the symbol data type has been set to {@link DataType#ECI}. If this symbol does not use ECI,
-     * this method will return <code>-1</code>.
+     * Returns the ECI mode used by this symbol. The ECI mode is chosen automatically during encoding if
+     * the symbol data type has been set to {@link DataType#ECI}, unless an ECI has been set explicitly
+     * via {@link #setEciMode(int)}. If this symbol does not use ECI, this method will return <code>-1</code>.
      *
      * @return the ECI mode used by this symbol
      * @see #eciProcess()
      */
     public int getEciMode() {
-        return eciMode;
+        return eciMode != -1 ? eciMode : eciModeRequested;
     }
 
     /**
@@ -812,7 +810,7 @@ public abstract class Symbol {
 
         assert supportsEci();
 
-        EciMode eci = determineEci(content, eciMode); // ECI mode may be implicit or explicit
+        EciMode eci = determineEci(content, eciModeRequested); // ECI mode may be implicit or explicit
 
         eciMode = eci.mode;
         inputData = toBytes(content, eci.charset);

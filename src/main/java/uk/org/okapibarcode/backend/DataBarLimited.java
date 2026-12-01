@@ -254,7 +254,7 @@ public class DataBarLimited extends Symbol {
 
         infoLine("Data Characters: " + (left_group + 1) + " " + (right_group + 1));
 
-        switch(left_group) {
+        switch (left_group) {
             case 1:
                 left_reg = left_reg.subtract(new BigInteger("183064"));
                 break;
@@ -275,7 +275,7 @@ public class DataBarLimited extends Symbol {
                 break;
         }
 
-        switch(right_group) {
+        switch (right_group) {
             case 1:
                 right_reg = right_reg.subtract(new BigInteger("183064"));
                 break;
@@ -340,18 +340,17 @@ public class DataBarLimited extends Symbol {
         right_widths[11] = widths[5];
         right_widths[13] = widths[6];
 
-        checksum = 0;
         /* Calculate the checksum */
-        for(i = 0; i < 14; i++) {
-                checksum += CHECKSUM_WEIGHT_LTD[i] * left_widths[i];
-                checksum += CHECKSUM_WEIGHT_LTD[i + 14] * right_widths[i];
+        checksum = 0;
+        for (i = 0; i < 14; i++) {
+            checksum += CHECKSUM_WEIGHT_LTD[i] * left_widths[i];
+            checksum += CHECKSUM_WEIGHT_LTD[i + 14] * right_widths[i];
         }
         checksum %= 89;
-
         infoLine("Checksum: ", checksum);
 
-        for(i = 0; i < 14; i++) {
-                check_elements[i] = FINDER_PATTERN_LTD[i + (checksum * 14)];
+        for (i = 0; i < 14; i++) {
+            check_elements[i] = FINDER_PATTERN_LTD[i + (checksum * 14)];
         }
 
         total_widths[0] = 1;
@@ -465,21 +464,17 @@ public class DataBarLimited extends Symbol {
         int[] widths = new int[elements];
 
         for (bar = 0; bar < elements - 1; bar++) {
-            for (elmWidth = 1, narrowMask |= (1 << bar); ;
-                    elmWidth++, narrowMask &= ~ (1 << bar)) {
+            for (elmWidth = 1, narrowMask |= (1 << bar); ; elmWidth++, narrowMask &= ~(1 << bar)) {
                 /* get all combinations */
                 subVal = getCombinations(n - elmWidth - 1, elements - bar - 2);
                 /* less combinations with no single-module element */
-                if ((noNarrow == 0) && (narrowMask == 0)
-                        && (n - elmWidth - (elements - bar - 1) >= elements - bar - 1)) {
+                if ((noNarrow == 0) && (narrowMask == 0) && (n - elmWidth - (elements - bar - 1) >= elements - bar - 1)) {
                     subVal -= getCombinations(n - elmWidth - (elements - bar), elements - bar - 2);
                 }
                 /* less combinations with elements > maxVal */
                 if (elements - bar - 1 > 1) {
                     lessVal = 0;
-                    for (mxwElement = n - elmWidth - (elements - bar - 2);
-                    mxwElement > maxWidth;
-                    mxwElement--) {
+                    for (mxwElement = n - elmWidth - (elements - bar - 2); mxwElement > maxWidth; mxwElement--) {
                         lessVal += getCombinations(n - elmWidth - mxwElement - 1, elements - bar - 3);
                     }
                     subVal -= lessVal * (elements - 1 - bar);
@@ -487,7 +482,9 @@ public class DataBarLimited extends Symbol {
                     subVal--;
                 }
                 val -= subVal;
-                if (val < 0) break;
+                if (val < 0) {
+                    break;
+                }
             }
             val += subVal;
             n -= elmWidth;

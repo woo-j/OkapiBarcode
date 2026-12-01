@@ -60,7 +60,6 @@ public class CodablockF extends Symbol {
     private int[][] blockmatrix = new int[44][62];
     private int columns;
     private int rows;
-    private CfMode finalMode;
     private CfMode[] subsets = new CfMode[44];
 
     /**
@@ -91,8 +90,6 @@ public class CodablockF extends Symbol {
         String row_pattern;
         int[] row_indicator = new int[44];
         int[] row_check = new int[44];
-
-        finalMode = CfMode.MODEA;
 
         if (!content.matches("[\u0000-\u00FF]*")) {
             throw OkapiInputException.invalidCharactersInInput();
@@ -142,7 +139,7 @@ public class CodablockF extends Symbol {
         }
 
         /* Encode the data */
-        data_encode_blockf();
+        CfMode finalMode = data_encode_blockf();
 
         /* Add check digits - Annex F */
         int k1 = 0;
@@ -306,15 +303,15 @@ public class CodablockF extends Symbol {
         return k - 22;
     }
 
-    private void data_encode_blockf() {
+    private CfMode data_encode_blockf() {
 
         int i, j, input_position, current_row;
         int column_position, c;
         CfMode current_mode;
-        boolean done, exit_status;
+        boolean done = false; // done with the current character?
+        boolean exit = false; // finished processing all characters?
         int input_length = inputData.length - 1;
 
-        exit_status = false;
         current_row = 0;
         current_mode = CfMode.MODEA;
         column_position = 0;
@@ -366,7 +363,7 @@ public class CodablockF extends Symbol {
                                 c--;
                                 done = true;
                             }
-                            if ((inputData[input_position] >= 244) && (!done)) {
+                            if ((inputData[input_position] >= 224) && (!done)) {
                                 /* Needs three symbols */
                                 blockmatrix[current_row][column_position] = 100; /* Code B */
                                 column_position++;
@@ -743,8 +740,8 @@ public class CodablockF extends Symbol {
 
                 /* If (c == 2) { do nothing } */
 
-                exit_status = true;
-                finalMode = current_mode;
+                exit = true;
+
             } else {
                 if (c <= 0) {
                     /* Start new row - Annex B rule 5b */
@@ -756,7 +753,7 @@ public class CodablockF extends Symbol {
                 }
             }
 
-        } while (!exit_status);
+        } while (!exit);
 
         if (current_row == 0) {
             /* fill up the first row */
@@ -785,6 +782,8 @@ public class CodablockF extends Symbol {
         }
 
         rows = current_row + 1;
+
+        return current_mode;
     }
 
     private CfMode character_subset_select(int input_position) {

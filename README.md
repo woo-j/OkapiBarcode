@@ -179,12 +179,13 @@ tests check exact output image pixel values, and there are small differences in 
 - Do not shift barcodes down if user requests text above symbol but there is no text
 - Micro QR Code: abbreviate terminator when possible
 - Micro QR Code: fix occasional encoding failure
-- Telepen: support NUL and DEL correctly
 - Codablock F: add reader initialization support
 - Codablock F: add customizable column count
 - Codablock F: fix various encoding errors
+- Telepen: support NUL and DEL correctly
 - Code 16k: fix various encoding errors
 - Code 128: simplify max size check
+- GS1 DataBar: allow empty content
 - Various performance improvements
 
 #### Okapi Barcode 0.5.7

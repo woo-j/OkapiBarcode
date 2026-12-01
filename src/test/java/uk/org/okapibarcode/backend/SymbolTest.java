@@ -421,8 +421,9 @@ public class SymbolTest {
         } else if (symbol instanceof DataBar14) {
             // remove the checksum from the barcode content
             s = s.substring(0, s.length() - 1);
-            // also remove left padding 0s (unless it's all zeroes)
-            return s.matches("^0+$") ? s : s.replaceFirst("^0+", "");
+            // also remove left padding 0s
+            int padding = s.length() - symbol.getContent().length();
+            return s.replaceFirst("^0{" + padding + "}", "");
         } else if (symbol instanceof Code2Of5) {
             Code2Of5 tof = (Code2Of5) symbol;
             if (tof.getMode() == Code2Of5.ToFMode.INTERLEAVED_WITH_CHECK_DIGIT || tof.getMode() == Code2Of5.ToFMode.ITF14) {

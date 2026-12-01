@@ -160,10 +160,6 @@ public class DataBarLimited extends Symbol {
         linkageFlag = true;
     }
 
-    protected void unsetLinkageFlag() {
-        linkageFlag = false;
-    }
-
     @Override
     protected void encode() {
         BigInteger accum;
@@ -188,6 +184,10 @@ public class DataBarLimited extends Symbol {
         int count = 0;
         String hrt;
         int compositeOffset = 0;
+
+        if (content.isEmpty()) {
+            content = "0";
+        }
 
         if (content.length() > 13) {
             throw OkapiInputException.inputTooLong();

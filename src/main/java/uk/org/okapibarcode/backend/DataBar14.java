@@ -185,6 +185,10 @@ public class DataBar14 extends Symbol {
         int check_digit;
         int compositeOffset = 0;
 
+        if (content.isEmpty()) {
+            content = "0";
+        }
+
         if (content.length() > 13) {
             throw OkapiInputException.inputTooLong();
         }

@@ -188,32 +188,13 @@ public class CodablockF extends Symbol {
             min_module_height = 8;
         }
 
-        /* Encode the Row Indicator in the First Row of the Symbol - Table D2 */
-        if (subsets[0] == CfMode.MODEC) {
-            /* Code C */
-            row_indicator[0] = rows - 2;
-        } else {
-            /* Code A or B */
-            row_indicator[0] = rows + 62;
-            if (row_indicator[0] > 95) {
-                row_indicator[0] -= 95;
-            }
-        }
+        /* Encode the Row Indicator in the First Row of the Symbol - Table D2 (see Table F1 notes) */
+        row_indicator[0] = toSymbolValue(rows - 2, subsets[0]);
 
-        /* Encode the Row Indicator in the Second and Subsequent Rows of the Symbol - Table D3 */
+        /* Encode the Row Indicator in the Second and Subsequent Rows of the Symbol - Table D3 (see Table F1 notes) */
         for (int i = 1; i < rows; i++) {
             /* Note that the second row is row number 1 because counting starts from 0 */
-            if (subsets[i] == CfMode.MODEC) {
-                /* Code C */
-                row_indicator[i] = i + 42;
-            } else {
-                /* Code A or B */
-                if (i < 6) {
-                    row_indicator[i] = i + 10;
-                } else {
-                    row_indicator[i] = i + 20;
-                }
-            }
+            row_indicator[i] = toSymbolValue(i + 42, subsets[i]);
         }
 
         /* Calculate row check digits - Annex E */
@@ -311,7 +292,7 @@ public class CodablockF extends Symbol {
         return mode;
     }
 
-    /** Converts a data check character value to a symbol character value, per Table F.1. */
+    /** Converts a data check character value to a symbol character value, per Table F1. */
     private static byte toSymbolValue(int k, CfMode mode) {
         if (mode == CfMode.MODEC) {
             return (byte) k;
@@ -342,7 +323,7 @@ public class CodablockF extends Symbol {
         c = 0;
 
         do {
-            done = false;
+            done = (input_position >= input_length);
             /* 'done' ensures that the instructions are followed in the correct order for each input character */
 
             if (column_position == 0) {
@@ -358,12 +339,14 @@ public class CodablockF extends Symbol {
                 }
             }
 
-            if (inputData[input_position] == FNC1) {
-                blockMatrix[current_row][column_position] = 102; /* FNC1 */
-                column_position++;
-                c--;
-                input_position++;
-                done = true;
+            if (!done) {
+                if (inputData[input_position] == FNC1) {
+                    blockMatrix[current_row][column_position] = 102; /* FNC1 */
+                    column_position++;
+                    c--;
+                    input_position++;
+                    done = true;
+                }
             }
 
             if (!done) {
@@ -597,15 +580,15 @@ public class CodablockF extends Symbol {
                      b.   Otherwise, insert a Code A character before the control character to change to subset A. */
                     if ((inputData[input_position + 1] >= 96) && (inputData[input_position + 1] <= 127)) {
                         /* Annex B section 1 rule 6a */
-                        blockMatrix[current_row][column_position] = 98; /* Shift */
-                        column_position++;
-                        c--;
                         if (inputData[input_position] >= 128) {
                             /* Extended ASCII character */
-                            blockMatrix[current_row][column_position] = 101; /* FNC4 */
+                            blockMatrix[current_row][column_position] = 100; /* FNC4 */
                             column_position++;
                             c--;
                         }
+                        blockMatrix[current_row][column_position] = 98; /* Shift */
+                        column_position++;
+                        c--;
                         blockMatrix[current_row][column_position] = a3_convert(inputData[input_position]);
                         column_position++;
                         c--;
@@ -642,15 +625,15 @@ public class CodablockF extends Symbol {
                             && (findSubset(inputData[input_position + 1]) == Mode.SHIFTA)
                             && (findSubset(inputData[input_position + 2]) == Mode.SHIFTB)) {
                         /* Annex B section 1 rule 7a */
-                        blockMatrix[current_row][column_position] = 98; /* Shift */
-                        column_position++;
-                        c--;
                         if (inputData[input_position] >= 128) {
                             /* Extended ASCII character */
-                            blockMatrix[current_row][column_position] = 100; /* FNC4 */
+                            blockMatrix[current_row][column_position] = 101; /* FNC4 */
                             column_position++;
                             c--;
                         }
+                        blockMatrix[current_row][column_position] = 98; /* Shift */
+                        column_position++;
+                        c--;
                         blockMatrix[current_row][column_position] = a3_convert(inputData[input_position]);
                         column_position++;
                         c--;
@@ -739,6 +722,10 @@ public class CodablockF extends Symbol {
 
                 if (c == 0) {
                     /* Another row is needed */
+                    if (current_row == 43) {
+                        /* No room, already at maximum 44 rows */
+                        return null;
+                    }
                     column_position = 0;
                     c = columns;
                     current_row++;
@@ -781,7 +768,7 @@ public class CodablockF extends Symbol {
 
         if (current_row == 0) {
             /* fill up the first row */
-            for(c = column_position; c <= columns; c++) {
+            for(c = column_position; c < columns; c++) {
                 if(current_mode == CfMode.MODEA) {
                     blockMatrix[current_row][c] = 100; /* Code B */
                     current_mode = CfMode.MODEB;
@@ -794,7 +781,7 @@ public class CodablockF extends Symbol {
             /* add a second row */
             subsets[current_row] = CfMode.MODEA;
             current_mode = CfMode.MODEA;
-            for(c = 0; c <= columns - 2; c++) {
+            for(c = 0; c < columns - 2; c++) {
                 if(current_mode == CfMode.MODEA) {
                     blockMatrix[current_row][c] = 100; /* Code B */
                     current_mode = CfMode.MODEB;

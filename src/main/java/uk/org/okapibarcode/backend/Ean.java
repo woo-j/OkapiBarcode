@@ -30,9 +30,9 @@ import uk.org.okapibarcode.output.SvgRenderer;
  * <p>Implements EAN bar code symbology according to BS EN 797:1996.
  *
  * <p>European Article Number data can be encoded in EAN-8 or EAN-13 format requiring a 7-digit
- * or 12-digit input respectively. EAN-13 numbers map to Global Trade Identification Numbers (GTIN)
- * whereas EAN-8 symbols are generally for internal use only. Check digit is calculated and should not
- * be in input data. Leading zeroes are added as required.
+ * or 12-digit input respectively. EAN-13 numbers map to Global Trade Item Numbers (GTIN) whereas
+ * EAN-8 symbols are generally for internal use only. Check digit is calculated and should not be
+ * in input data. Leading zeroes are added as required.
  *
  * <p>Add-on content can be appended to the main symbol content by adding a {@code '+'} character,
  * followed by the add-on content (up to 5 digits).

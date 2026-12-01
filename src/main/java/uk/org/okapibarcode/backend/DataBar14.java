@@ -23,8 +23,8 @@ import java.math.BigInteger;
 /**
  * <p>Implements GS1 DataBar Omnidirectional and GS1 DataBar Truncated according to ISO/IEC 24724:2011.
  *
- * <p>Input data should be a 13-digit Global Trade Identification Number (GTIN) without check digit or
- * Application Identifier [01].
+ * <p>Input data should be a 13-digit Global Trade Item Number (GTIN) without check digit or Application
+ * Identifier [01].
  *
  * @author <a href="mailto:rstuart114@gmail.com">Robin Stuart</a>
  */

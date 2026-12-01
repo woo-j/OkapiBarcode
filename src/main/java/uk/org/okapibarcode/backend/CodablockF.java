@@ -57,10 +57,7 @@ public class CodablockF extends Symbol {
         "411113", "411311", "113141", "114131", "311141", "411131", "211412", "211214", "211232",
         "2331112"};
 
-    private int[][] blockmatrix = new int[44][62];
-    private int columns;
-    private int rows;
-    private CfMode[] subsets = new CfMode[44];
+    private Integer columns;
 
     /**
      * Creates a new instance.
@@ -68,6 +65,30 @@ public class CodablockF extends Symbol {
     public CodablockF() {
         this.humanReadableLocation = HumanReadableLocation.NONE;
         this.defaultHeight = 15;
+    }
+
+    /**
+     * Sets the width of the symbol by specifying the number of columns of data codewords,
+     * excluding start character, stop character, character subset selector, row indicator
+     * and row check character. Valid values are 4-62.
+     *
+     * @param columns the number of data columns in this symbol
+     */
+    public void setDataColumns(int columns) {
+        if (columns < 4 || columns > 62) {
+            throw new IllegalArgumentException("Data column count must be between 4 and 62");
+        }
+        this.columns = columns;
+    }
+
+    /**
+     * Returns the number of data columns used by this symbol, or {@code null} if the number
+     * of data columns has not been set.
+     *
+     * @return the number of data columns in this symbol
+     */
+    public Integer getDataColumns() {
+        return columns;
     }
 
     /**
@@ -83,10 +104,8 @@ public class CodablockF extends Symbol {
     @Override
     protected void encode() {
 
-        int input_length, i, j, k;
+        int input_length;
         int min_module_height;
-        Mode last_mode, this_mode;
-        double estimate_codelength;
         String row_pattern;
         int[] row_indicator = new int[44];
         int[] row_check = new int[44];
@@ -102,49 +121,52 @@ public class CodablockF extends Symbol {
             throw OkapiInputException.inputTooLong();
         }
 
-        // guess how many characters will be needed to encode the data,
-        // we need two characters right off the bat for the check digits
-        estimate_codelength = 2.0;
-        last_mode = Mode.AORB; // Codablock always starts with Code A
-        for (i = 0; i < input_length; i++) {
-            this_mode = findSubset(inputData[i]);
-            if (this_mode != last_mode) {
-                estimate_codelength += 1.0;
+        /* Determine the number of columns to use */
+        int cols;
+        if (columns != null) {
+            /* Use the column count provided by the user */
+            cols = columns;
+        } else {
+            /* Guess how many characters will be needed to encode the data */
+            double estimate = 2.0; // two for check digits
+            Mode lastMode = Mode.AORB; // Codablock always starts with Code A
+            for (int i = 0; i < input_length; i++) {
+                Mode currentMode = findSubset(inputData[i]);
+                if (currentMode != lastMode) {
+                    estimate += 1.0;
+                }
+                if (currentMode != Mode.ABORC) {
+                    estimate += 1.0;
+                } else {
+                    estimate += 0.5;
+                }
+                if (inputData[i] > 127) {
+                    estimate += 1.0;
+                }
+                lastMode = currentMode;
             }
-            if (this_mode != Mode.ABORC) {
-                estimate_codelength += 1.0;
-            } else {
-                estimate_codelength += 0.5;
-            }
-            if (inputData[i] > 127) {
-                estimate_codelength += 1.0;
-            }
-            last_mode = this_mode;
-        }
-
-        /* Decide symbol size based on the above guess */
-        rows = (int) (0.5 + Math.sqrt(estimate_codelength / 1.45));
-        if (rows < 2) {
-            rows = 2;
-        }
-        if (rows > 44) {
-            rows = 44;
-        }
-        columns = (int) estimate_codelength / rows;
-        if (columns < 4) {
-            columns = 4;
-        }
-        if (columns > 62) {
-            throw OkapiInputException.inputTooLong();
+            /* Guess symbol size based on the above codeword count guess */
+            int rows = (int) (0.5 + Math.sqrt(estimate / 1.45));
+            rows = Math.min(Math.max(rows, 2), 44);
+            cols = (int) estimate / rows;
+            cols = Math.min(Math.max(cols, 4), 62);
         }
 
         /* Encode the data */
-        CfMode finalMode = data_encode_blockf();
+        CfMode[] subsets = new CfMode[44];
+        byte[][] blockMatrix = new byte[44][62];
+        boolean gs1 = (inputDataType == DataType.GS1);
+        FinalState state = data_encode_blockf(inputData, cols, gs1, blockMatrix, subsets);
+        if (state == null) {
+            throw OkapiInputException.inputTooLong();
+        }
+        CfMode finalMode = state.mode;
+        int rows = state.rows;
 
         /* Add check digits - Annex F */
         int k1 = 0;
         int k2 = 0;
-        for (i = 0; i < input_length; i++) {
+        for (int i = 0; i < input_length; i++) {
             if (inputData[i] == FNC1) {
                 k1 += (i + 1) * 29; /* GS */
                 k2 += i * 29;
@@ -155,13 +177,13 @@ public class CodablockF extends Symbol {
         }
         k1 = k1 % 86;
         k2 = k2 % 86;
-        k1 = toSymbolValue(k1, finalMode);
-        k2 = toSymbolValue(k2, finalMode);
-        blockmatrix[rows - 1][columns - 2] = k1;
-        blockmatrix[rows - 1][columns - 1] = k2;
+        byte bk1 = toSymbolValue(k1, finalMode);
+        byte bk2 = toSymbolValue(k2, finalMode);
+        blockMatrix[rows - 1][cols - 2] = bk1;
+        blockMatrix[rows - 1][cols - 1] = bk2;
 
         /* Calculate row height (4.6.1.a) */
-        min_module_height = (int) (0.55 * (columns + 3)) + 3;
+        min_module_height = (int) (0.55 * (cols + 3)) + 3;
         if (min_module_height < 8) {
             min_module_height = 8;
         }
@@ -179,7 +201,7 @@ public class CodablockF extends Symbol {
         }
 
         /* Encode the Row Indicator in the Second and Subsequent Rows of the Symbol - Table D3 */
-        for (i = 1; i < rows; i++) {
+        for (int i = 1; i < rows; i++) {
             /* Note that the second row is row number 1 because counting starts from 0 */
             if (subsets[i] == CfMode.MODEC) {
                 /* Code C */
@@ -195,8 +217,8 @@ public class CodablockF extends Symbol {
         }
 
         /* Calculate row check digits - Annex E */
-        for (i = 0; i < rows; i++) {
-            k = 103;
+        for (int i = 0; i < rows; i++) {
+            int k = 103;
             switch (subsets[i]) {
                 case MODEA:
                     k += 98;
@@ -209,8 +231,8 @@ public class CodablockF extends Symbol {
                     break;
             }
             k += 2 * row_indicator[i];
-            for (j = 0; j < columns; j++) {
-                k += (j + 3) * blockmatrix[i][j];
+            for (int j = 0; j < cols; j++) {
+                k += (j + 3) * blockMatrix[i][j];
             }
             row_check[i] = k % 103;
         }
@@ -220,13 +242,13 @@ public class CodablockF extends Symbol {
         pattern = new String[rowCount];
         rowHeight = new int[rowCount];
 
-        infoLine("Grid Size: " + columns + " X " + rows);
-        infoLine("K1 Check Digit: ", k1);
-        infoLine("K2 Check Digit: ", k2);
+        infoLine("Grid Size: " + cols + " X " + rows);
+        infoLine("K1 Check Digit: ", bk1);
+        infoLine("K2 Check Digit: ", bk2);
 
         /* Resolve the data into patterns and place in symbol structure */
         info("Encoding: ");
-        for (i = 0; i < rows; i++) {
+        for (int i = 0; i < rows; i++) {
 
             row_pattern = "";
             /* Start character */
@@ -249,9 +271,9 @@ public class CodablockF extends Symbol {
             row_pattern += C_128_TABLE[row_indicator[i]];
             infoSpace(row_indicator[i]);
 
-            for (j = 0; j < columns; j++) {
-                row_pattern += C_128_TABLE[blockmatrix[i][j]];
-                infoSpace(blockmatrix[i][j]);
+            for (int j = 0; j < cols; j++) {
+                row_pattern += C_128_TABLE[blockMatrix[i][j]];
+                infoSpace(blockMatrix[i][j]);
             }
 
             row_pattern += C_128_TABLE[row_check[i]];
@@ -290,20 +312,21 @@ public class CodablockF extends Symbol {
     }
 
     /** Converts a data check character value to a symbol character value, per Table F.1. */
-    private static int toSymbolValue(int k, CfMode mode) {
+    private static byte toSymbolValue(int k, CfMode mode) {
         if (mode == CfMode.MODEC) {
-            return k;
+            return (byte) k;
         }
         if (k < 32) {
-            return k + 64;
+            return (byte) (k + 64);
         }
         if (k < 48) {
-            return k - 32;
+            return (byte) (k - 32);
         }
-        return k - 22;
+        return (byte) (k - 22);
     }
 
-    private CfMode data_encode_blockf() {
+    private static FinalState data_encode_blockf(int[] inputData, int columns, boolean gs1,
+                                                 byte[][] blockMatrix, CfMode[] subsets) {
 
         int i, j, input_position, current_row;
         int column_position, c;
@@ -325,18 +348,18 @@ public class CodablockF extends Symbol {
             if (column_position == 0) {
                 /* The Beginning of a row */
                 c = columns;
-                current_mode = character_subset_select(input_position);
+                current_mode = character_subset_select(inputData, input_position);
                 subsets[current_row] = current_mode;
-                if ((current_row == 0) && (inputDataType == DataType.GS1)) {
+                if (current_row == 0 && gs1) {
                     /* Section 4.4.7.1 */
-                    blockmatrix[current_row][column_position] = 102; /* FNC1 */
+                    blockMatrix[current_row][column_position] = 102; /* FNC1 */
                     column_position++;
                     c--;
                 }
             }
 
             if (inputData[input_position] == FNC1) {
-                blockmatrix[current_row][column_position] = 102; /* FNC1 */
+                blockMatrix[current_row][column_position] = 102; /* FNC1 */
                 column_position++;
                 c--;
                 input_position++;
@@ -350,7 +373,7 @@ public class CodablockF extends Symbol {
                     switch (current_mode) {
                         case MODEA: /* Table B1 applies */
                             if (findSubset(inputData[input_position]) == Mode.ABORC) {
-                                blockmatrix[current_row][column_position] = a3_convert(inputData[input_position]);
+                                blockMatrix[current_row][column_position] = a3_convert(inputData[input_position]);
                                 column_position++;
                                 c--;
                                 input_position++;
@@ -358,18 +381,18 @@ public class CodablockF extends Symbol {
                             }
                             if ((findSubset(inputData[input_position]) == Mode.SHIFTB) && (c == 1)) {
                                 /* Needs two symbols */
-                                blockmatrix[current_row][column_position] = 100; /* Code B */
+                                blockMatrix[current_row][column_position] = 100; /* Code B */
                                 column_position++;
                                 c--;
                                 done = true;
                             }
                             if ((inputData[input_position] >= 224) && (!done)) {
                                 /* Needs three symbols */
-                                blockmatrix[current_row][column_position] = 100; /* Code B */
+                                blockMatrix[current_row][column_position] = 100; /* Code B */
                                 column_position++;
                                 c--;
                                 if (c == 1) {
-                                    blockmatrix[current_row][column_position] = 101; /* Code A */
+                                    blockMatrix[current_row][column_position] = 101; /* Code A */
                                     column_position++;
                                     c--;
                                 }
@@ -377,7 +400,7 @@ public class CodablockF extends Symbol {
                             }
                             if ((inputData[input_position] >= 128) && (!done) && c == 1) {
                                 /* Needs two symbols */
-                                blockmatrix[current_row][column_position] = 100; /* Code B */
+                                blockMatrix[current_row][column_position] = 100; /* Code B */
                                 column_position++;
                                 c--;
                                 done = true;
@@ -385,7 +408,7 @@ public class CodablockF extends Symbol {
                             break;
                         case MODEB: /* Table B2 applies */
                             if (findSubset(inputData[input_position]) == Mode.ABORC) {
-                                blockmatrix[current_row][column_position] = a3_convert(inputData[input_position]);
+                                blockMatrix[current_row][column_position] = a3_convert(inputData[input_position]);
                                 column_position++;
                                 c--;
                                 input_position++;
@@ -393,7 +416,7 @@ public class CodablockF extends Symbol {
                             }
                             if ((findSubset(inputData[input_position]) == Mode.SHIFTA) && (c == 1)) {
                                 /* Needs two symbols */
-                                blockmatrix[current_row][column_position] = 101; /* Code A */
+                                blockMatrix[current_row][column_position] = 101; /* Code A */
                                 column_position++;
                                 c--;
                                 done = true;
@@ -401,11 +424,11 @@ public class CodablockF extends Symbol {
                             if (((inputData[input_position] >= 128)
                                     && (inputData[input_position] <= 159)) && (!done)) {
                                 /* Needs three symbols */
-                                blockmatrix[current_row][column_position] = 101; /* Code A */
+                                blockMatrix[current_row][column_position] = 101; /* Code A */
                                 column_position++;
                                 c--;
                                 if (c == 1) {
-                                    blockmatrix[current_row][column_position] = 100; /* Code B */
+                                    blockMatrix[current_row][column_position] = 100; /* Code B */
                                     column_position++;
                                     c--;
                                 }
@@ -413,7 +436,7 @@ public class CodablockF extends Symbol {
                             }
                             if ((inputData[input_position] >= 160) && (!done) && c == 1) {
                                 /* Needs two symbols */
-                                blockmatrix[current_row][column_position] = 101; /* Code A */
+                                blockMatrix[current_row][column_position] = 101; /* Code A */
                                 column_position++;
                                 c--;
                                 done = true;
@@ -422,7 +445,7 @@ public class CodablockF extends Symbol {
                         case MODEC: /* Table B3 applies */
                             if ((findSubset(inputData[input_position]) != Mode.ABORC) && (c == 1)) {
                                 /* Needs two symbols */
-                                blockmatrix[current_row][column_position] = 101; /* Code A */
+                                blockMatrix[current_row][column_position] = 101; /* Code A */
                                 column_position++;
                                 c--;
                                 done = true;
@@ -431,18 +454,18 @@ public class CodablockF extends Symbol {
                                     && (findSubset(inputData[input_position + 1]) != Mode.ABORC))
                                     && (c == 1)) {
                                 /* Needs two symbols */
-                                blockmatrix[current_row][column_position] = 101; /* Code A */
+                                blockMatrix[current_row][column_position] = 101; /* Code A */
                                 column_position++;
                                 c--;
                                 done = true;
                             }
                             if (inputData[input_position] >= 128) {
                                 /* Needs three symbols */
-                                blockmatrix[current_row][column_position] = 101; /* Code A */
+                                blockMatrix[current_row][column_position] = 101; /* Code A */
                                 column_position++;
                                 c--;
                                 if (c == 1) {
-                                    blockmatrix[current_row][column_position] = 100; /* Code B */
+                                    blockMatrix[current_row][column_position] = 100; /* Code B */
                                     column_position++;
                                     c--;
                                 }
@@ -462,11 +485,11 @@ public class CodablockF extends Symbol {
                      character. */
                     if (inputData[input_position] >= 128) {
                         /* Extended ASCII character */
-                        blockmatrix[current_row][column_position] = 101; /* FNC4 */
+                        blockMatrix[current_row][column_position] = 101; /* FNC4 */
                         column_position++;
                         c--;
                     }
-                    blockmatrix[current_row][column_position] = a3_convert(inputData[input_position]);
+                    blockMatrix[current_row][column_position] = a3_convert(inputData[input_position]);
                     column_position++;
                     c--;
                     input_position++;
@@ -483,11 +506,11 @@ public class CodablockF extends Symbol {
                      character. */
                     if (inputData[input_position] >= 128) {
                         /* Extended ASCII character */
-                        blockmatrix[current_row][column_position] = 100; /* FNC4 */
+                        blockMatrix[current_row][column_position] = 100; /* FNC4 */
                         column_position++;
                         c--;
                     }
-                    blockmatrix[current_row][column_position] = a3_convert(inputData[input_position]);
+                    blockMatrix[current_row][column_position] = a3_convert(inputData[input_position]);
                     column_position++;
                     c--;
                     input_position++;
@@ -501,9 +524,9 @@ public class CodablockF extends Symbol {
                         && (current_mode == CfMode.MODEC)) {
                     /* Annex B section 1 rule 4 */
                     /* If in Code Subset C and the next data are 2 digits, encode them. */
-                    blockmatrix[current_row][column_position]
-                            = ((inputData[input_position] - '0') * 10)
-                            + (inputData[input_position + 1] - '0');
+                    blockMatrix[current_row][column_position] = (byte)
+                            (((inputData[input_position] - '0') * 10) +
+                            (inputData[input_position + 1] - '0'));
                     column_position++;
                     c--;
                     input_position += 2;
@@ -537,26 +560,26 @@ public class CodablockF extends Symbol {
                         /* Annex B section 1 rule 5 */
                         if (i % 2 == 1) {
                             /* Annex B section 1 rule 5a */
-                            blockmatrix[current_row][column_position] = 99; /* Code C */
+                            blockMatrix[current_row][column_position] = 99; /* Code C */
                             column_position++;
                             c--;
-                            blockmatrix[current_row][column_position] =
-                                ((inputData[input_position] - '0') * 10) +
-                                (inputData[input_position + 1] - '0');
+                            blockMatrix[current_row][column_position] = (byte)
+                                (((inputData[input_position] - '0') * 10) +
+                                (inputData[input_position + 1] - '0'));
                             column_position++;
                             c--;
                             input_position += 2;
                             current_mode = CfMode.MODEC;
                         } else {
                             /* Annex B section 1 rule 5b */
-                            blockmatrix[current_row][column_position] = a3_convert(inputData[input_position]);
+                            blockMatrix[current_row][column_position] = a3_convert(inputData[input_position]);
                             column_position++;
                             c--;
                             input_position++;
                         }
                         done = true;
                     } else {
-                        blockmatrix[current_row][column_position] = a3_convert(inputData[input_position]);
+                        blockMatrix[current_row][column_position] = a3_convert(inputData[input_position]);
                         column_position++;
                         c--;
                         input_position++;
@@ -574,31 +597,31 @@ public class CodablockF extends Symbol {
                      b.   Otherwise, insert a Code A character before the control character to change to subset A. */
                     if ((inputData[input_position + 1] >= 96) && (inputData[input_position + 1] <= 127)) {
                         /* Annex B section 1 rule 6a */
-                        blockmatrix[current_row][column_position] = 98; /* Shift */
+                        blockMatrix[current_row][column_position] = 98; /* Shift */
                         column_position++;
                         c--;
                         if (inputData[input_position] >= 128) {
                             /* Extended ASCII character */
-                            blockmatrix[current_row][column_position] = 101; /* FNC4 */
+                            blockMatrix[current_row][column_position] = 101; /* FNC4 */
                             column_position++;
                             c--;
                         }
-                        blockmatrix[current_row][column_position] = a3_convert(inputData[input_position]);
+                        blockMatrix[current_row][column_position] = a3_convert(inputData[input_position]);
                         column_position++;
                         c--;
                         input_position++;
                     } else {
                         /* Annex B section 1 rule 6b */
-                        blockmatrix[current_row][column_position] = 101; /* Code A */
+                        blockMatrix[current_row][column_position] = 101; /* Code A */
                         column_position++;
                         c--;
                         if (inputData[input_position] >= 128) {
                             /* Extended ASCII character */
-                            blockmatrix[current_row][column_position] = 101; /* FNC4 */
+                            blockMatrix[current_row][column_position] = 101; /* FNC4 */
                             column_position++;
                             c--;
                         }
-                        blockmatrix[current_row][column_position] = a3_convert(inputData[input_position]);
+                        blockMatrix[current_row][column_position] = a3_convert(inputData[input_position]);
                         column_position++;
                         c--;
                         input_position++;
@@ -619,31 +642,31 @@ public class CodablockF extends Symbol {
                             && (findSubset(inputData[input_position + 1]) == Mode.SHIFTA)
                             && (findSubset(inputData[input_position + 2]) == Mode.SHIFTB)) {
                         /* Annex B section 1 rule 7a */
-                        blockmatrix[current_row][column_position] = 98; /* Shift */
+                        blockMatrix[current_row][column_position] = 98; /* Shift */
                         column_position++;
                         c--;
                         if (inputData[input_position] >= 128) {
                             /* Extended ASCII character */
-                            blockmatrix[current_row][column_position] = 100; /* FNC4 */
+                            blockMatrix[current_row][column_position] = 100; /* FNC4 */
                             column_position++;
                             c--;
                         }
-                        blockmatrix[current_row][column_position] = a3_convert(inputData[input_position]);
+                        blockMatrix[current_row][column_position] = a3_convert(inputData[input_position]);
                         column_position++;
                         c--;
                         input_position++;
                     } else {
                         /* Annex B section 1 rule 7b */
-                        blockmatrix[current_row][column_position] = 100; /* Code B */
+                        blockMatrix[current_row][column_position] = 100; /* Code B */
                         column_position++;
                         c--;
                         if (inputData[input_position] >= 128) {
                             /* Extended ASCII character */
-                            blockmatrix[current_row][column_position] = 100; /* FNC4 */
+                            blockMatrix[current_row][column_position] = 100; /* FNC4 */
                             column_position++;
                             c--;
                         }
-                        blockmatrix[current_row][column_position] = a3_convert(inputData[input_position]);
+                        blockMatrix[current_row][column_position] = a3_convert(inputData[input_position]);
                         column_position++;
                         c--;
                         input_position++;
@@ -665,32 +688,32 @@ public class CodablockF extends Symbol {
                      b.    Otherwise use Code B. */
                     if (findSubset(inputData[input_position]) == Mode.SHIFTA) {
                         /* Annex B section 1 rule 8a */
-                        blockmatrix[current_row][column_position] = 101; /* Code A */
+                        blockMatrix[current_row][column_position] = 101; /* Code A */
                         column_position++;
                         c--;
                         if (inputData[input_position] >= 128) {
                             /* Extended ASCII character */
-                            blockmatrix[current_row][column_position] = 101; /* FNC4 */
+                            blockMatrix[current_row][column_position] = 101; /* FNC4 */
                             column_position++;
                             c--;
                         }
-                        blockmatrix[current_row][column_position] = a3_convert(inputData[input_position]);
+                        blockMatrix[current_row][column_position] = a3_convert(inputData[input_position]);
                         column_position++;
                         c--;
                         input_position++;
                         current_mode = CfMode.MODEA;
                     } else {
                         /* Annex B section 1 rule 8b */
-                        blockmatrix[current_row][column_position] = 100; /* Code B */
+                        blockMatrix[current_row][column_position] = 100; /* Code B */
                         column_position++;
                         c--;
                         if (inputData[input_position] >= 128) {
                             /* Extended ASCII character */
-                            blockmatrix[current_row][column_position] = 100; /* FNC4 */
+                            blockMatrix[current_row][column_position] = 100; /* FNC4 */
                             column_position++;
                             c--;
                         }
-                        blockmatrix[current_row][column_position] = a3_convert(inputData[input_position]);
+                        blockMatrix[current_row][column_position] = a3_convert(inputData[input_position]);
                         column_position++;
                         c--;
                         input_position++;
@@ -704,10 +727,10 @@ public class CodablockF extends Symbol {
                 /* End of data - Annex B rule 5a */
                 if (c == 1) {
                     if (current_mode == CfMode.MODEA) {
-                        blockmatrix[current_row][column_position] = 100; /* Code B */
+                        blockMatrix[current_row][column_position] = 100; /* Code B */
                         current_mode = CfMode.MODEB;
                     } else {
-                        blockmatrix[current_row][column_position] = 101; /* Code A */
+                        blockMatrix[current_row][column_position] = 101; /* Code A */
                         current_mode = CfMode.MODEA;
                     }
                     column_position++;
@@ -727,10 +750,10 @@ public class CodablockF extends Symbol {
                     /* Fill up the last row */
                     do {
                         if (current_mode == CfMode.MODEA) {
-                            blockmatrix[current_row][column_position] = 100; /* Code B */
+                            blockMatrix[current_row][column_position] = 100; /* Code B */
                             current_mode = CfMode.MODEB;
                         } else {
-                            blockmatrix[current_row][column_position] = 101; /* Code A */
+                            blockMatrix[current_row][column_position] = 101; /* Code A */
                             current_mode = CfMode.MODEA;
                         }
                         column_position++;
@@ -748,7 +771,8 @@ public class CodablockF extends Symbol {
                     column_position = 0;
                     current_row++;
                     if (current_row > 43) {
-                        throw new OkapiInputException("Too many rows.");
+                        /* too many rows, data does not fit in specified number of columns */
+                        return null;
                     }
                 }
             }
@@ -759,10 +783,10 @@ public class CodablockF extends Symbol {
             /* fill up the first row */
             for(c = column_position; c <= columns; c++) {
                 if(current_mode == CfMode.MODEA) {
-                    blockmatrix[current_row][c] = 100; /* Code B */
+                    blockMatrix[current_row][c] = 100; /* Code B */
                     current_mode = CfMode.MODEB;
                 } else {
-                    blockmatrix[current_row][c] = 101; /* Code A */
+                    blockMatrix[current_row][c] = 101; /* Code A */
                     current_mode = CfMode.MODEA;
                 }
             }
@@ -772,35 +796,33 @@ public class CodablockF extends Symbol {
             current_mode = CfMode.MODEA;
             for(c = 0; c <= columns - 2; c++) {
                 if(current_mode == CfMode.MODEA) {
-                    blockmatrix[current_row][c] = 100; /* Code B */
+                    blockMatrix[current_row][c] = 100; /* Code B */
                     current_mode = CfMode.MODEB;
                 } else {
-                    blockmatrix[current_row][c] = 101; /* Code A */
+                    blockMatrix[current_row][c] = 101; /* Code A */
                     current_mode = CfMode.MODEA;
                 }
             }
         }
 
-        rows = current_row + 1;
-
-        return current_mode;
+        return new FinalState(current_mode, current_row + 1);
     }
 
-    private CfMode character_subset_select(int input_position) {
+    private static CfMode character_subset_select(int[] inputData, int pos) {
 
         /* Section 4.5.2 - Determining the Character Subset Selector in a Row */
 
-        if((inputData[input_position] >= '0') && (inputData[input_position] <= '9')) {
+        if (inputData[pos] >= '0' && inputData[pos] <= '9') {
             /* Rule 1 */
             return CfMode.MODEC;
         }
 
-        if((inputData[input_position] >= 128) && (inputData[input_position] <= 160)) {
+        if (inputData[pos] >= 128 && inputData[pos] <= 160) {
             /* Rule 2 (i) */
             return CfMode.MODEA;
         }
 
-        if((inputData[input_position] >= 0) && (inputData[input_position] <= 31)) {
+        if (inputData[pos] >= 0 && inputData[pos] <= 31) {
             /* Rule 3 */
             return CfMode.MODEA;
         }
@@ -809,16 +831,16 @@ public class CodablockF extends Symbol {
         return CfMode.MODEB;
     }
 
-    private static int a3_convert(int source) {
+    private static byte a3_convert(int source) {
         /* Annex A section 3 */
         if (source < 32) {
-            return source + 64;
+            return (byte) (source + 64);
         } else if (source <= 127) {
-            return source - 32;
+            return (byte) (source - 32);
         } else if (source <= 159) {
-            return (source - 128) + 64;
-        } else {
-            return (source - 128) - 32; // source >= 160
+            return (byte) ((source - 128) + 64);
+        } else { // source >= 160
+            return (byte) ((source - 128) - 32);
         }
     }
 
@@ -869,6 +891,15 @@ public class CodablockF extends Symbol {
         /* Add top and bottom binding bars */
         addRectangle(0, 0, symbolWidth, 2); // top
         addRectangle(0, y - 1, symbolWidth, 2); // bottom
-        symbolHeight = (rows * defaultHeight) + 2; // one extra line above, one below
+        symbolHeight = (rowCount * defaultHeight) + 2; // one extra line above, one below
+    }
+
+    private static final class FinalState {
+        public final CfMode mode;
+        public final int rows;
+        public FinalState(CfMode mode, int rows) {
+            this.mode = mode;
+            this.rows = rows;
+        }
     }
 }

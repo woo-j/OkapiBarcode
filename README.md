@@ -180,6 +180,7 @@ tests check exact output image pixel values, and there are small differences in 
 - Micro QR Code: abbreviate terminator when possible
 - Micro QR Code: fix occasional encoding failure
 - Telepen: support NUL and DEL correctly
+- Codablock F: add customizable column count
 - Codablock F: fix various encoding errors
 - Code 16k: fix various encoding errors
 - Code 128: simplify max size check

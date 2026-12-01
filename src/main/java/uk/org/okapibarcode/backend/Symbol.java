@@ -1102,6 +1102,10 @@ public abstract class Symbol {
         }
     }
 
+    protected void info(int i) {
+        encodeInfo.append(i);
+    }
+
     protected void info(char c) {
         encodeInfo.append(c);
     }

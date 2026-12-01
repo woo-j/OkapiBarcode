@@ -106,17 +106,15 @@ public class CodablockF extends Symbol {
 
         int input_length;
         int min_module_height;
-        String row_pattern;
         int[] row_indicator = new int[44];
         int[] row_check = new int[44];
 
-        if (!content.matches("[\u0000-\u00FF]*")) {
+        inputData = toBytes(content, StandardCharsets.ISO_8859_1, 0x00);
+        if (inputData == null) {
             throw OkapiInputException.invalidCharactersInInput();
         }
 
-        inputData = toBytes(content, StandardCharsets.ISO_8859_1, 0x00);
         input_length = inputData.length - 1;
-
         if (input_length > 5450) {
             throw OkapiInputException.inputTooLong();
         }
@@ -232,42 +230,49 @@ public class CodablockF extends Symbol {
 
         /* Resolve the data into patterns and place in symbol structure */
         info("Encoding: ");
+        int expectedRowPatternLen = (cols + 5) * 6 + 1;
+        StringBuilder row = new StringBuilder(expectedRowPatternLen);
         for (int i = 0; i < rows; i++) {
 
-            row_pattern = "";
+            row.setLength(0);
+
             /* Start character */
-            row_pattern += C_128_TABLE[103]; /* Always Start A */
+            row.append(C_128_TABLE[103]); /* Always Start A */
 
             switch (subsets[i]) {
                 case MODEA:
-                    row_pattern += C_128_TABLE[98];
+                    row.append(C_128_TABLE[98]);
                     info("MODEA ");
                     break;
                 case MODEB:
-                    row_pattern += C_128_TABLE[100];
+                    row.append(C_128_TABLE[100]);
                     info("MODEB ");
                     break;
                 case MODEC:
-                    row_pattern += C_128_TABLE[99];
+                    row.append(C_128_TABLE[99]);
                     info("MODEC ");
                     break;
             }
-            row_pattern += C_128_TABLE[row_indicator[i]];
+
+            row.append(C_128_TABLE[row_indicator[i]]);
             infoSpace(row_indicator[i]);
 
             for (int j = 0; j < cols; j++) {
-                row_pattern += C_128_TABLE[blockMatrix[i][j]];
+                row.append(C_128_TABLE[blockMatrix[i][j]]);
                 infoSpace(blockMatrix[i][j]);
             }
 
-            row_pattern += C_128_TABLE[row_check[i]];
-            info("(" + row_check[i] + ") ");
+            row.append(C_128_TABLE[row_check[i]]);
+            info('(');
+            info(row_check[i]);
+            info(") ");
 
             /* Stop character */
-            row_pattern += C_128_TABLE[106];
+            row.append(C_128_TABLE[106]);
+            assert row.length() == expectedRowPatternLen;
 
             /* Write the information into the symbol */
-            pattern[i] = row_pattern;
+            pattern[i] = row.toString();
             rowHeight[i] = defaultHeight;
         }
         infoLine();

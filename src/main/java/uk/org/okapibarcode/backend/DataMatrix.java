@@ -142,11 +142,10 @@ public class DataMatrix extends Symbol {
     // internal state calculated during encoding
 
     private int actualSize = -1;
-    private int[] target = new int[2200];
-    private int[] binary = new int[2200];
+    private int[] target = new int[2200]; // codewords
+    private boolean[] binary = new boolean[2200]; // base 256?
     private int binary_length;
     private Mode last_mode;
-    private int[] places;
     private int process_p;
     private int[] process_buffer = new int[8];
     private int codewordCount;
@@ -388,22 +387,13 @@ public class DataMatrix extends Symbol {
     @Override
     protected void encode() {
 
-        int i, binlen;
-        int symbolsize, optionsize, calcsize;
-        int taillength;
-        int H, W, FH, FW, datablock, bytes, error, rsblock;
-        int x, y, NC, NR, v;
-        int[] grid;
-
         eciProcess(); // Get ECI mode
 
-        binlen = generateCodewords();
+        int binlen = generateCodewords();
 
-        if (preferredSize >= 1 && preferredSize <= DM_SIZES_COUNT) {
-            optionsize = INT_SYMBOL[preferredSize - 1];
-        } else {
-            optionsize = -1;
-        }
+        int optionsize = (preferredSize >= 1 && preferredSize <= DM_SIZES_COUNT) ?
+            INT_SYMBOL[preferredSize - 1] :
+            -1;
 
         int required = binlen + process_p;
 
@@ -420,13 +410,14 @@ public class DataMatrix extends Symbol {
             required++;
         }
 
-        calcsize = DM_SIZES_COUNT - 1;
-        for (i = DM_SIZES_COUNT - 1; i > -1; i--) {
+        int calcsize = DM_SIZES_COUNT - 1;
+        for (int i = DM_SIZES_COUNT - 1; i > -1; i--) {
             if (MATRIX_BYTES[i] >= required) {
                 calcsize = i;
             }
         }
 
+        int symbolsize;
         if (optionsize == -1) {
             // We are in automatic size mode as the exact symbol size was not given
             // Now check the detailed search options square only or rectangular only
@@ -461,56 +452,23 @@ public class DataMatrix extends Symbol {
             throw new OkapiInternalException("Input unexpectedly too long to fit in the selected symbol size");
         }
 
-        H = MATRIX_H[symbolsize];
-        W = MATRIX_W[symbolsize];
-        FH = MATRIX_FH[symbolsize];
-        FW = MATRIX_FW[symbolsize];
-        bytes = MATRIX_BYTES[symbolsize];
-        error = MATRIX_ECC[symbolsize];
-        datablock = MATRIX_DATA_BLOCK[symbolsize];
-        rsblock = MATRIX_RS_BLOCK[symbolsize];
+        int H = MATRIX_H[symbolsize];   // full symbol size (height)
+        int W = MATRIX_W[symbolsize];   // full symbol size (width)
+        int FH = MATRIX_FH[symbolsize]; // data region size (height)
+        int FW = MATRIX_FW[symbolsize]; // data region size (width)
+        int bytes = MATRIX_BYTES[symbolsize]; // total data codeword capacity
+        int error = MATRIX_ECC[symbolsize];   // total error correction codeword capacity
+        int datablock = MATRIX_DATA_BLOCK[symbolsize]; // RS block data codeword capacity
+        int rsblock = MATRIX_RS_BLOCK[symbolsize];     // RS block error correction codeword capacity
 
-        taillength = bytes - binlen;
-
+        int taillength = bytes - binlen;
         if (taillength != 0) {
             addPadBits(binlen, taillength);
         }
 
-        // ecc code
+        // ECC code
         boolean skew = (symbolsize == 29);
         calculateErrorCorrection(bytes, datablock, rsblock, skew);
-        NC = W - 2 * (W / FW);
-        NR = H - 2 * (H / FH);
-        places = new int[NC * NR];
-        placeData(NR, NC);
-        grid = new int[W * H];
-        for (i = 0; i < (W * H); i++) {
-            grid[i] = 0;
-        }
-        for (y = 0; y < H; y += FH) {
-            for (x = 0; x < W; x++) {
-                grid[y * W + x] = 1;
-            }
-            for (x = 0; x < W; x += 2) {
-                grid[(y + FH - 1) * W + x] = 1;
-            }
-        }
-        for (x = 0; x < W; x += FW) {
-            for (y = 0; y < H; y++) {
-                grid[y * W + x] = 1;
-            }
-            for (y = 0; y < H; y += 2) {
-                grid[y * W + x + FW - 1] = 1;
-            }
-        }
-        for (y = 0; y < NR; y++) {
-            for (x = 0; x < NC; x++) {
-                v = places[(NR - y - 1) * NC + x];
-                if (v == 1 || (v > 7 && (target[(v >> 3) - 1] & (1 << (v & 7))) != 0)) {
-                    grid[(1 + y + 2 * (y / (FH - 2))) * W + 1 + x + 2 * (x / (FW - 2))] = 1;
-                }
-            }
-        }
 
         codewordCount = bytes + error;
         actualSize = positionOf(symbolsize, INT_SYMBOL) + 1;
@@ -519,15 +477,46 @@ public class DataMatrix extends Symbol {
         rowCount = H;
         rowHeight = new int[H];
 
+        int NC = W - 2 * (W / FW); // number of data columns (i.e. excluding the 2 borders per region)
+        int NR = H - 2 * (H / FH); // number of data rows (i.e. excluding the 2 borders per region)
+        short[] places = placeData(NR, NC);
+        boolean[] row = new boolean[W];
         StringBuilder pat = new StringBuilder(W);
-        for (y = H - 1; y >= 0; y--) {
-            pattern[(H - y) - 1] = bin2pat(grid, W * y, W, pat);
-            rowHeight[(H - y) - 1] = moduleWidth;
+        for (int y = 0; y < H; y++) {
+            fillGridRow(row, y, NC, FW, FH, places, target);
+            pattern[y] = bin2pat(row, 0, W, pat);
+            rowHeight[y] = moduleWidth;
         }
 
         infoLine("Grid Size: " + W + " X " + H);
         infoLine("Data Codewords: ", bytes);
         infoLine("ECC Codewords: ", error);
+    }
+
+    private static void fillGridRow(boolean[] row, int y, int NC, int FW, int FH, short[] places, int[] target) {
+        int yr = y % FH; // y-index within the current data region
+        if (yr == 0) {
+            // alignment pattern row, dashed horizontal line
+            for (int x = 0; x < row.length; x++) {
+                row[x] = (x % 2 == 0);
+            }
+        } else if (yr == FH - 1) {
+            // alignment pattern row, solid horizontal line
+            Arrays.fill(row, true);
+        } else {
+            // data row, with vertical alignment patterns in the first and last column of each data region
+            boolean alternating = (y % 2 == 1);
+            int p = (((y / FH) * (FH - 2)) + yr - 1) * NC; // start of this row in the placement map
+            for (int x0 = 0; x0 < row.length; x0 += FW) {
+                row[x0] = true;
+                int end = x0 + FW - 1;
+                for (int x = x0 + 1; x < end; x++) {
+                    int v = places[p++];
+                    row[x] = v == 1 || (v > 7 && (target[(v >> 3) - 1] & (1 << (v & 7))) != 0);
+                }
+                row[end] = alternating;
+            }
+        }
     }
 
     @Override
@@ -563,7 +552,7 @@ public class DataMatrix extends Symbol {
             /* FNC2 */
             target[tp] = 233;
             tp++;
-            binary[binary_length] = ' ';
+            binary[binary_length] = false;
             binary_length++;
             info("FNC2 ");
 
@@ -571,7 +560,7 @@ public class DataMatrix extends Symbol {
             int ssi = ((structuredAppendPosition - 1) << 4) | (17 - structuredAppendTotal);
             target[tp] = ssi;
             tp++;
-            binary[binary_length] = ' ';
+            binary[binary_length] = false;
             binary_length++;
             infoSpace(ssi);
 
@@ -579,7 +568,7 @@ public class DataMatrix extends Symbol {
             int id1 = 1 + ((structuredAppendFileId - 1) / 254);
             target[tp] = id1;
             tp++;
-            binary[binary_length] = ' ';
+            binary[binary_length] = false;
             binary_length++;
             infoSpace(id1);
 
@@ -587,7 +576,7 @@ public class DataMatrix extends Symbol {
             int id2 = 1 + ((structuredAppendFileId - 1) % 254);
             target[tp] = id2;
             tp++;
-            binary[binary_length] = ' ';
+            binary[binary_length] = false;
             binary_length++;
             infoSpace(id2);
         }
@@ -595,7 +584,7 @@ public class DataMatrix extends Symbol {
         if (inputDataType == DataType.GS1) {
             target[tp] = 232;
             tp++;
-            binary[binary_length] = ' ';
+            binary[binary_length] = false;
             binary_length++;
             info("FNC1 ");
         } /* FNC1 */
@@ -603,7 +592,7 @@ public class DataMatrix extends Symbol {
         if (readerInit) {
             target[tp] = 234; /* FNC3 */
             tp++; /* Reader Programming */
-            binary[binary_length] = ' ';
+            binary[binary_length] = false;
             binary_length++;
             info("RP ");
         }
@@ -611,39 +600,39 @@ public class DataMatrix extends Symbol {
         if (eciMode != 3) {
             target[tp] = 241; // ECI
             tp++;
-            binary[binary_length] = ' ';
+            binary[binary_length] = false;
             binary_length++;
             if (eciMode <= 126) {
                 target[tp] = eciMode + 1;
                 tp++;
-                binary[binary_length] = ' ';
+                binary[binary_length] = false;
                 binary_length++;
             }
             if ((eciMode >= 127) && (eciMode <= 16382)) {
                 target[tp] = ((eciMode - 127) / 254) + 128;
                 tp++;
-                binary[binary_length] = ' ';
+                binary[binary_length] = false;
                 binary_length++;
                 target[tp] = ((eciMode - 127) % 254) + 1;
                 tp++;
-                binary[binary_length] = ' ';
+                binary[binary_length] = false;
                 binary_length++;
             }
             if (eciMode >= 16383) {
                 target[tp] = ((eciMode - 16383) / 64516) + 192;
                 tp++;
-                binary[binary_length] = ' ';
+                binary[binary_length] = false;
                 binary_length++;
                 target[tp] = (((eciMode - 16383) / 254) % 254) + 1;
                 tp++;
-                binary[binary_length] = ' ';
+                binary[binary_length] = false;
                 binary_length++;
                 target[tp] = ((eciMode - 16383) % 254) + 1;
                 tp++;
-                binary[binary_length] = ' ';
+                binary[binary_length] = false;
                 binary_length++;
             }
-            info("ECI " + eciMode + " ");
+            info("ECI ", eciMode, " ");
         }
 
         /* Check for Macro05/Macro06 */
@@ -665,7 +654,7 @@ public class DataMatrix extends Symbol {
                     info("Macro06 ");
                 }
                 tp++;
-                binary[binary_length] = ' ';
+                binary[binary_length] = false;
                 binary_length++;
                 /* Remove macro characters from input string */
                 sp = 7;
@@ -691,7 +680,7 @@ public class DataMatrix extends Symbol {
                             + Character.getNumericValue(inputData[sp + 1]) + 130;
                     infoSpace(target[tp] - 130);
                     tp++;
-                    binary[binary_length] = ' ';
+                    binary[binary_length] = false;
                     binary_length++;
                     sp += 2;
                 } else {
@@ -702,35 +691,35 @@ public class DataMatrix extends Symbol {
                             case DM_C40:
                                 target[tp] = 230;
                                 tp++;
-                                binary[binary_length] = ' ';
+                                binary[binary_length] = false;
                                 binary_length++;
                                 info("C40 ");
                                 break;
                             case DM_TEXT:
                                 target[tp] = 239;
                                 tp++;
-                                binary[binary_length] = ' ';
+                                binary[binary_length] = false;
                                 binary_length++;
                                 info("TEX ");
                                 break;
                             case DM_X12:
                                 target[tp] = 238;
                                 tp++;
-                                binary[binary_length] = ' ';
+                                binary[binary_length] = false;
                                 binary_length++;
                                 info("X12 ");
                                 break;
                             case DM_EDIFACT:
                                 target[tp] = 240;
                                 tp++;
-                                binary[binary_length] = ' ';
+                                binary[binary_length] = false;
                                 binary_length++;
                                 info("EDI ");
                                 break;
                             case DM_BASE256:
                                 target[tp] = 231;
                                 tp++;
-                                binary[binary_length] = ' ';
+                                binary[binary_length] = false;
                                 binary_length++;
                                 info("BAS ");
                                 break;
@@ -744,9 +733,9 @@ public class DataMatrix extends Symbol {
                             target[tp] = (inputData[sp] - 128) + 1;
                             infoSpace(target[tp] - 1);
                             tp++;
-                            binary[binary_length] = ' ';
+                            binary[binary_length] = false;
                             binary_length++;
-                            binary[binary_length] = ' ';
+                            binary[binary_length] = false;
                             binary_length++;
                         } else {
                             if (inputData[sp] == FNC1) {
@@ -762,7 +751,7 @@ public class DataMatrix extends Symbol {
                                 infoSpace(target[tp] - 1);
                             }
                             tp++;
-                            binary[binary_length] = ' ';
+                            binary[binary_length] = false;
                             binary_length++;
                         }
                         sp++;
@@ -782,7 +771,7 @@ public class DataMatrix extends Symbol {
                 if (next_mode != Mode.DM_C40) {
                     target[tp] = 254;
                     tp++;
-                    binary[binary_length] = ' ';
+                    binary[binary_length] = false;
                     binary_length++; /* Unlatch */
 
                     next_mode = Mode.DM_ASCII;
@@ -819,11 +808,11 @@ public class DataMatrix extends Symbol {
                     while (process_p >= 3) {
                         tp = addTriplet(process_buffer[0], process_buffer[1], process_buffer[2], target, tp);
 
-                        binary[binary_length] = ' ';
+                        binary[binary_length] = false;
                         binary_length++;
-                        binary[binary_length] = ' ';
+                        binary[binary_length] = false;
                         binary_length++;
-                        info("(" + process_buffer[0] + " " + process_buffer[1] + " " + process_buffer[2] + ") ");
+                        info("(", process_buffer[0], " ", process_buffer[1], " ", process_buffer[2], ") ");
 
                         process_buffer[0] = process_buffer[3];
                         process_buffer[1] = process_buffer[4];
@@ -849,7 +838,7 @@ public class DataMatrix extends Symbol {
                 if (next_mode != Mode.DM_TEXT) {
                     target[tp] = 254;
                     tp++;
-                    binary[binary_length] = ' ';
+                    binary[binary_length] = false;
                     binary_length++; /* Unlatch */
 
                     next_mode = Mode.DM_ASCII;
@@ -886,11 +875,11 @@ public class DataMatrix extends Symbol {
                     while (process_p >= 3) {
                         tp = addTriplet(process_buffer[0], process_buffer[1], process_buffer[2], target, tp);
 
-                        binary[binary_length] = ' ';
+                        binary[binary_length] = false;
                         binary_length++;
-                        binary[binary_length] = ' ';
+                        binary[binary_length] = false;
                         binary_length++;
-                        info("(" + process_buffer[0] + " " + process_buffer[1] + " " + process_buffer[2] + ") ");
+                        info("(", process_buffer[0], " ", process_buffer[1], " ", process_buffer[2], ") ");
 
                         process_buffer[0] = process_buffer[3];
                         process_buffer[1] = process_buffer[4];
@@ -922,7 +911,7 @@ public class DataMatrix extends Symbol {
                     process_p = 0; // throw away buffer, if any
                     target[tp] = 254;
                     tp++;
-                    binary[binary_length] = ' ';
+                    binary[binary_length] = false;
                     binary_length++; /* Unlatch */
 
                     next_mode = Mode.DM_ASCII;
@@ -953,11 +942,11 @@ public class DataMatrix extends Symbol {
                     while (process_p >= 3) {
                         tp = addTriplet(process_buffer[0], process_buffer[1], process_buffer[2], target, tp);
 
-                        binary[binary_length] = ' ';
+                        binary[binary_length] = false;
                         binary_length++;
-                        binary[binary_length] = ' ';
+                        binary[binary_length] = false;
                         binary_length++;
-                        info("(" + process_buffer[0] + " " + process_buffer[1] + " " + process_buffer[2] + ") ");
+                        info("(", process_buffer[0], " ", process_buffer[1], " ", process_buffer[2], ") ");
 
                         process_buffer[0] = process_buffer[3];
                         process_buffer[1] = process_buffer[4];
@@ -1007,13 +996,13 @@ public class DataMatrix extends Symbol {
                     target[tp] = ((process_buffer[2] & 0x03) << 6)
                             + process_buffer[3];
                     tp++;
-                    binary[binary_length] = ' ';
+                    binary[binary_length] = false;
                     binary_length++;
-                    binary[binary_length] = ' ';
+                    binary[binary_length] = false;
                     binary_length++;
-                    binary[binary_length] = ' ';
+                    binary[binary_length] = false;
                     binary_length++;
-                    info("(" + process_buffer[0] + " " + process_buffer[1] + " " + process_buffer[2] + " " + process_buffer[3] + ") ");
+                    info("(", process_buffer[0], " ", process_buffer[1], " ", process_buffer[2], " ", process_buffer[3], ") ");
 
                     process_buffer[0] = process_buffer[4];
                     process_buffer[1] = process_buffer[5];
@@ -1036,7 +1025,7 @@ public class DataMatrix extends Symbol {
                     infoSpace(target[tp]);
                     tp++;
                     sp++;
-                    binary[binary_length] = 'b';
+                    binary[binary_length] = true;
                     binary_length++;
                 } else {
                     next_mode = Mode.DM_ASCII;
@@ -1053,21 +1042,21 @@ public class DataMatrix extends Symbol {
         /* Add length and randomising algorithm to b256 */
         i = 0;
         while (i < tp) {
-            if (binary[i] == 'b') {
-                if ((i == 0) || (binary[i - 1] != 'b')) {
+            if (binary[i]) {
+                if (i == 0 || !binary[i - 1]) {
                     /* start of binary data */
                     int binary_count; /* length of b256 data */
 
-                    for (binary_count = 0; binary_count + i < tp && binary[binary_count + i] == 'b';
+                    for (binary_count = 0; binary_count + i < tp && binary[binary_count + i];
                             binary_count++);
 
                     if (binary_count <= 249) {
-                        insertAt(i, 'b');
+                        insertAt(i, true);
                         insertValueAt(i, tp, (char) binary_count);
                         tp++;
                     } else {
-                        insertAt(i, 'b');
-                        insertAt(i + 1, 'b');
+                        insertAt(i, true);
+                        insertAt(i + 1, true);
                         insertValueAt(i, tp, (char) ((binary_count / 250) + 249));
                         tp++;
                         insertValueAt(i + 1, tp, (char) (binary_count % 250));
@@ -1079,11 +1068,9 @@ public class DataMatrix extends Symbol {
         }
 
         for (i = 0; i < tp; i++) {
-            if (binary[i] == 'b') {
-                int prn, temp;
-
-                prn = ((149 * (i + 1)) % 255) + 1;
-                temp = target[i] + prn;
+            if (binary[i]) {
+                int prn = ((149 * (i + 1)) % 255) + 1;
+                int temp = target[i] + prn;
                 if (temp <= 255) {
                     target[i] = temp;
                 } else {
@@ -1114,7 +1101,7 @@ public class DataMatrix extends Symbol {
                         // Note that in this scenario Zint actually backtracks to the last complete triplet and encodes the
                         // remainder (which can be quite a bit) in ASCII mode.
                         tp = addTriplet(process_buffer[0], 1, 30, target, tp);
-                        info("(" + process_buffer[0] + " 1 30) ");
+                        info("(", process_buffer[0], " 1 30) ");
                         if (symbols_left > 2) {
                             target[tp] = 254; // Unlatch
                             tp++;
@@ -1134,7 +1121,7 @@ public class DataMatrix extends Symbol {
                 } else if (process_p == 2) { // 2 data characters left to encode
                     // Pad with shift 1 value (0) and encode as double.
                     tp = addTriplet(process_buffer[0], process_buffer[1], 0, target, tp);
-                    info("(" + process_buffer[0] + " " + process_buffer[1] + " 0) ");
+                    info("(", process_buffer[0], " ", process_buffer[1], " 0) ");
                     if (symbols_left > 2) {
                         target[tp] = 254; // Unlatch
                         tp++;
@@ -1203,7 +1190,7 @@ public class DataMatrix extends Symbol {
                         tp++;
                         target[tp] = ((31 & 0x0f) << 4);
                         tp++;
-                        info("(" + process_buffer[0] + " 31 0 0) ");
+                        info("(", process_buffer[0], " 31 0 0) ");
                     } else if (process_p == 2) {
                         target[tp] = ((process_buffer[0] << 2) + ((process_buffer[1] & 0x30) >> 4));
                         tp++;
@@ -1211,7 +1198,7 @@ public class DataMatrix extends Symbol {
                         tp++;
                         target[tp] = (((31 & 0x03) << 6));
                         tp++;
-                        info("(" + process_buffer[0] + " " + process_buffer[1] + " 31 0) ");
+                        info("(", process_buffer[0], " ", process_buffer[1], " 31 0) ");
                     } else if (process_p == 3) {
                         target[tp] = ((process_buffer[0] << 2) + ((process_buffer[1] & 0x30) >> 4));
                         tp++;
@@ -1219,7 +1206,7 @@ public class DataMatrix extends Symbol {
                         tp++;
                         target[tp] = (((process_buffer[2] & 0x03) << 6) + 31);
                         tp++;
-                        info("(" + process_buffer[0] + " " + process_buffer[1] + " " + process_buffer[2] + " 31) ");
+                        info("(", process_buffer[0], " ", process_buffer[1], " ", process_buffer[2], " 31) ");
                     }
                 }
                 break;
@@ -1531,23 +1518,21 @@ public class DataMatrix extends Symbol {
     }
 
     private void calculateErrorCorrection(int bytes, int datablock, int rsblock, boolean skew) {
-        // calculate and append ecc code, and if necessary interleave
+        // calculate and append ECC code, and if necessary interleave
         ReedSolomon rs = ReedSolomon.get(0x12d, rsblock, 1, true);
         int blocks = (bytes + 2) / datablock, b;
         int n, p;
+        int[] buf = new int[256];
         for (b = 0; b < blocks; b++) {
-            int[] buf = new int[256];
-            int[] ecc = new int[256];
             p = 0;
             for (n = b; n < bytes; n += blocks) {
                 buf[p++] = target[n];
             }
-            int[] result = rs.encode(p, buf);
-            System.arraycopy(result, 0, ecc, 0, rsblock);
+            int[] ecc = rs.encode(p, buf);
             p = rsblock - 1; // comes back reversed
             for (n = b; n < rsblock * blocks; n += blocks) {
                 if (skew) {
-                    /* Rotate ecc data to make 144x144 size symbols acceptable */
+                    /* Rotate ECC data to make 144x144 size symbols acceptable */
                     /* See http://groups.google.com/group/postscriptbarcode/msg/5ae8fda7757477da */
                     if (b < 8) {
                         target[bytes + n + 2] = ecc[p--];
@@ -1561,12 +1546,12 @@ public class DataMatrix extends Symbol {
         }
     }
 
-    private void insertAt(int pos, char newbit) {
-        /* Insert a character into the middle of a string at position posn */
+    private void insertAt(int pos, boolean base256) {
+        /* Insert a character into the middle of an array at position pos */
         for (int i = binary_length; i > pos; i--) {
             binary[i] = binary[i - 1];
         }
-        binary[pos] = newbit;
+        binary[pos] = base256;
         binary_length++;
     }
 
@@ -1600,36 +1585,30 @@ public class DataMatrix extends Symbol {
         }
     }
 
-    private void placeData(int NR, int NC) {
-        int r, c, p;
-        // invalidate
-        for (r = 0; r < NR; r++) {
-            for (c = 0; c < NC; c++) {
-                places[r * NC + c] = 0;
-            }
-        }
+    private static short[] placeData(int NR, int NC) {
         // start
-        p = 1;
-        r = 4;
-        c = 0;
+        short[] places = new short[NR * NC];
+        int p = 1;
+        int r = 4;
+        int c = 0;
         do {
             // check corner
             if (r == NR && (c == 0)) {
-                placeCornerA(NR, NC, p++);
+                placeCornerA(places, NR, NC, p++);
             }
             if (r == NR - 2 && (c == 0) && ((NC % 4) != 0)) {
-                placeCornerB(NR, NC, p++);
+                placeCornerB(places, NR, NC, p++);
             }
             if (r == NR - 2 && (c == 0) && (NC % 8) == 4) {
-                placeCornerC(NR, NC, p++);
+                placeCornerC(places, NR, NC, p++);
             }
             if (r == NR + 4 && c == 2 && ((NC % 8) == 0)) {
-                placeCornerD(NR, NC, p++);
+                placeCornerD(places, NR, NC, p++);
             }
             // up/right
             do {
                 if (r < NR && c >= 0 && (places[r * NC + c] == 0)) {
-                    placeBlock(NR, NC, r, c, p++);
+                    placeBlock(places, NR, NC, r, c, p++);
                 }
                 r -= 2;
                 c += 2;
@@ -1639,7 +1618,7 @@ public class DataMatrix extends Symbol {
             // down/left
             do {
                 if (r >= 0 && c < NC && (places[r * NC + c] == 0)) {
-                    placeBlock(NR, NC, r, c, p++);
+                    placeBlock(places, NR, NC, r, c, p++);
                 }
                 r += 2;
                 c -= 2;
@@ -1651,64 +1630,65 @@ public class DataMatrix extends Symbol {
         if (places[NR * NC - 1] == 0) {
             places[NR * NC - 1] = places[NR * NC - NC - 2] = 1;
         }
+        return places;
     }
 
-    private void placeCornerA(int NR, int NC, int p) {
-        placeBit(NR, NC, NR - 1, 0, p, 7);
-        placeBit(NR, NC, NR - 1, 1, p, 6);
-        placeBit(NR, NC, NR - 1, 2, p, 5);
-        placeBit(NR, NC, 0, NC - 2, p, 4);
-        placeBit(NR, NC, 0, NC - 1, p, 3);
-        placeBit(NR, NC, 1, NC - 1, p, 2);
-        placeBit(NR, NC, 2, NC - 1, p, 1);
-        placeBit(NR, NC, 3, NC - 1, p, 0);
+    private static void placeCornerA(short[] places, int NR, int NC, int p) {
+        placeBit(places, NR, NC, NR - 1, 0, p, 7);
+        placeBit(places, NR, NC, NR - 1, 1, p, 6);
+        placeBit(places, NR, NC, NR - 1, 2, p, 5);
+        placeBit(places, NR, NC, 0, NC - 2, p, 4);
+        placeBit(places, NR, NC, 0, NC - 1, p, 3);
+        placeBit(places, NR, NC, 1, NC - 1, p, 2);
+        placeBit(places, NR, NC, 2, NC - 1, p, 1);
+        placeBit(places, NR, NC, 3, NC - 1, p, 0);
     }
 
-    private void placeCornerB(int NR, int NC, int p) {
-        placeBit(NR, NC, NR - 3, 0, p, 7);
-        placeBit(NR, NC, NR - 2, 0, p, 6);
-        placeBit(NR, NC, NR - 1, 0, p, 5);
-        placeBit(NR, NC, 0, NC - 4, p, 4);
-        placeBit(NR, NC, 0, NC - 3, p, 3);
-        placeBit(NR, NC, 0, NC - 2, p, 2);
-        placeBit(NR, NC, 0, NC - 1, p, 1);
-        placeBit(NR, NC, 1, NC - 1, p, 0);
+    private static void placeCornerB(short[] places, int NR, int NC, int p) {
+        placeBit(places, NR, NC, NR - 3, 0, p, 7);
+        placeBit(places, NR, NC, NR - 2, 0, p, 6);
+        placeBit(places, NR, NC, NR - 1, 0, p, 5);
+        placeBit(places, NR, NC, 0, NC - 4, p, 4);
+        placeBit(places, NR, NC, 0, NC - 3, p, 3);
+        placeBit(places, NR, NC, 0, NC - 2, p, 2);
+        placeBit(places, NR, NC, 0, NC - 1, p, 1);
+        placeBit(places, NR, NC, 1, NC - 1, p, 0);
     }
 
-    private void placeCornerC(int NR, int NC, int p) {
-        placeBit(NR, NC, NR - 3, 0, p, 7);
-        placeBit(NR, NC, NR - 2, 0, p, 6);
-        placeBit(NR, NC, NR - 1, 0, p, 5);
-        placeBit(NR, NC, 0, NC - 2, p, 4);
-        placeBit(NR, NC, 0, NC - 1, p, 3);
-        placeBit(NR, NC, 1, NC - 1, p, 2);
-        placeBit(NR, NC, 2, NC - 1, p, 1);
-        placeBit(NR, NC, 3, NC - 1, p, 0);
+    private static void placeCornerC(short[] places, int NR, int NC, int p) {
+        placeBit(places, NR, NC, NR - 3, 0, p, 7);
+        placeBit(places, NR, NC, NR - 2, 0, p, 6);
+        placeBit(places, NR, NC, NR - 1, 0, p, 5);
+        placeBit(places, NR, NC, 0, NC - 2, p, 4);
+        placeBit(places, NR, NC, 0, NC - 1, p, 3);
+        placeBit(places, NR, NC, 1, NC - 1, p, 2);
+        placeBit(places, NR, NC, 2, NC - 1, p, 1);
+        placeBit(places, NR, NC, 3, NC - 1, p, 0);
     }
 
-    private void placeCornerD(int NR, int NC, int p) {
-        placeBit(NR, NC, NR - 1, 0, p, 7);
-        placeBit(NR, NC, NR - 1, NC - 1, p, 6);
-        placeBit(NR, NC, 0, NC - 3, p, 5);
-        placeBit(NR, NC, 0, NC - 2, p, 4);
-        placeBit(NR, NC, 0, NC - 1, p, 3);
-        placeBit(NR, NC, 1, NC - 3, p, 2);
-        placeBit(NR, NC, 1, NC - 2, p, 1);
-        placeBit(NR, NC, 1, NC - 1, p, 0);
+    private static void placeCornerD(short[] places, int NR, int NC, int p) {
+        placeBit(places, NR, NC, NR - 1, 0, p, 7);
+        placeBit(places, NR, NC, NR - 1, NC - 1, p, 6);
+        placeBit(places, NR, NC, 0, NC - 3, p, 5);
+        placeBit(places, NR, NC, 0, NC - 2, p, 4);
+        placeBit(places, NR, NC, 0, NC - 1, p, 3);
+        placeBit(places, NR, NC, 1, NC - 3, p, 2);
+        placeBit(places, NR, NC, 1, NC - 2, p, 1);
+        placeBit(places, NR, NC, 1, NC - 1, p, 0);
     }
 
-    private void placeBlock(int NR, int NC, int r, int c, int p) {
-        placeBit(NR, NC, r - 2, c - 2, p, 7);
-        placeBit(NR, NC, r - 2, c - 1, p, 6);
-        placeBit(NR, NC, r - 1, c - 2, p, 5);
-        placeBit(NR, NC, r - 1, c - 1, p, 4);
-        placeBit(NR, NC, r - 1, c - 0, p, 3);
-        placeBit(NR, NC, r - 0, c - 2, p, 2);
-        placeBit(NR, NC, r - 0, c - 1, p, 1);
-        placeBit(NR, NC, r - 0, c - 0, p, 0);
+    private static void placeBlock(short[] places, int NR, int NC, int r, int c, int p) {
+        placeBit(places, NR, NC, r - 2, c - 2, p, 7);
+        placeBit(places, NR, NC, r - 2, c - 1, p, 6);
+        placeBit(places, NR, NC, r - 1, c - 2, p, 5);
+        placeBit(places, NR, NC, r - 1, c - 1, p, 4);
+        placeBit(places, NR, NC, r - 1, c - 0, p, 3);
+        placeBit(places, NR, NC, r - 0, c - 2, p, 2);
+        placeBit(places, NR, NC, r - 0, c - 1, p, 1);
+        placeBit(places, NR, NC, r - 0, c - 0, p, 0);
     }
 
-    private void placeBit(int NR, int NC, int r, int c, int p, int b) {
+    private static void placeBit(short[] places, int NR, int NC, int r, int c, int p, int b) {
         if (r < 0) {
             r += NR;
             c += 4 - ((NR + 4) % 8);
@@ -1717,6 +1697,42 @@ public class DataMatrix extends Symbol {
             c += NC;
             r += 4 - ((NC + 4) % 8);
         }
-        places[r * NC + c] = (p << 3) + b;
+        places[r * NC + c] = (short) ((p << 3) + b);
+    }
+
+    private void info(String p1, int p2, String p3) {
+        info(p1);
+        info(p2);
+        info(p3);
+    }
+
+    private void info(String p1, int p2, String p3, int p4, String p5) {
+        info(p1);
+        info(p2);
+        info(p3);
+        info(p4);
+        info(p5);
+    }
+
+    private void info(String p1, int p2, String p3, int p4, String p5, int p6, String p7) {
+        info(p1);
+        info(p2);
+        info(p3);
+        info(p4);
+        info(p5);
+        info(p6);
+        info(p7);
+    }
+
+    private void info(String p1, int p2, String p3, int p4, String p5, int p6, String p7, int p8, String p9) {
+        info(p1);
+        info(p2);
+        info(p3);
+        info(p4);
+        info(p5);
+        info(p6);
+        info(p7);
+        info(p8);
+        info(p9);
     }
 }

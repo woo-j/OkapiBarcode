@@ -612,7 +612,7 @@ public class MaxiCode extends Symbol {
      */
     private void processText() {
 
-        int length = content.length();
+        int length = inputData.length;
         int i, j, count, current_set;
 
         if (length > 138) {

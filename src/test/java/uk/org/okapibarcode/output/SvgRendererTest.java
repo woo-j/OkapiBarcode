@@ -188,11 +188,17 @@ public class SvgRendererTest {
 
     @Test
     public void testMaxiCodeWithNastyChars() throws IOException {
+        // U+001F: control character
+        // U+007F: control character
+        // U+009F: control character
+        // U+D800: hi surrogate
+        // U+DC00: lo surrogate
+        // U+FFFE: non-character
         MaxiCode maxicode = new MaxiCode();
         maxicode.setQuietZoneHorizontal(5);
         maxicode.setQuietZoneVertical(5);
         maxicode.setMode(4);
-        maxicode.setContent("x\u001dx>x<x/x&x");
+        maxicode.setContent("x\u001Fx\u007F\u009F\uFFFE>x<\uD800\uDC00x/x&\"x");
         test(maxicode, 1, Color.WHITE, Color.BLACK, "maxicode-nasty-chars.svg", true, 0);
     }
 

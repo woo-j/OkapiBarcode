@@ -156,8 +156,12 @@ public class DataBarLimited extends Symbol {
         return false;
     }
 
-    protected void setLinkageFlag() {
-        linkageFlag = true;
+    protected void setLinkageFlag(boolean linkageFlag) {
+        this.linkageFlag = linkageFlag;
+    }
+
+    protected boolean getLinkageFlag() {
+        return linkageFlag;
     }
 
     @Override

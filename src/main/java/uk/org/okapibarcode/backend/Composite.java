@@ -744,7 +744,7 @@ public class Composite extends Symbol {
                 break;
             case DATABAR_LIMITED:
                 DataBarLimited dataBarLimited = new DataBarLimited();
-                dataBarLimited.setLinkageFlag();
+                dataBarLimited.setLinkageFlag(true);
                 linear = dataBarLimited;
                 top_shift = 1;
                 bottom_shift = (cc_mode == CompositeMode.CC_A ? 0 : 10); // left row address pattern omitted in 3-column CC-A

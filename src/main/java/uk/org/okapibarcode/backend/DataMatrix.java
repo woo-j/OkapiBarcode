@@ -112,6 +112,11 @@ public class DataMatrix extends Symbol {
         144, 174, 204, 280, 368, 456, 576, 696, 816, 1050, 1304, 1558
     };
 
+    private static final int[] MATRIX_ECC = {
+        5, 7, 7, 10, 11, 12, 14, 14, 18, 18, 20, 24, 24, 28, 28, 36, 42, 48,
+        56, 68, 84, 112, 144, 192, 224, 272, 336, 408, 496, 620
+    };
+
     private static final int[] MATRIX_DATA_BLOCK = {
         3, 5, 5, 8, 10, 12, 16, 18, 22, 22, 30, 32, 36, 44, 49, 62, 86, 114,
         144, 174, 102, 140, 92, 114, 144, 174, 136, 175, 163, 156
@@ -386,7 +391,7 @@ public class DataMatrix extends Symbol {
         int i, binlen;
         int symbolsize, optionsize, calcsize;
         int taillength;
-        int H, W, FH, FW, datablock, bytes, rsblock;
+        int H, W, FH, FW, datablock, bytes, error, rsblock;
         int x, y, NC, NR, v;
         int[] grid;
 
@@ -461,10 +466,9 @@ public class DataMatrix extends Symbol {
         FH = MATRIX_FH[symbolsize];
         FW = MATRIX_FW[symbolsize];
         bytes = MATRIX_BYTES[symbolsize];
+        error = MATRIX_ECC[symbolsize];
         datablock = MATRIX_DATA_BLOCK[symbolsize];
         rsblock = MATRIX_RS_BLOCK[symbolsize];
-
-        codewordCount = datablock + rsblock; // data codewords + error correction codewords
 
         taillength = bytes - binlen;
 
@@ -508,6 +512,7 @@ public class DataMatrix extends Symbol {
             }
         }
 
+        codewordCount = bytes + error;
         actualSize = positionOf(symbolsize, INT_SYMBOL) + 1;
         readable = "";
         pattern = new String[H];

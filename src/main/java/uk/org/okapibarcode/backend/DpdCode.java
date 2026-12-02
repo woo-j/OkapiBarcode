@@ -35,7 +35,7 @@ public class DpdCode extends Symbol {
     @Override
     protected void encode() {
 
-        content = content.toUpperCase(Locale.US);
+        content = content.toUpperCase(Locale.ROOT);
 
         if (content.length() < 27) {
             throw new OkapiInputException("Input data too short");

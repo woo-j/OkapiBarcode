@@ -16,6 +16,8 @@
 
 package uk.org.okapibarcode.backend;
 
+import java.util.Locale;
+
 /**
  * <p>Implements the original Plessey bar code symbology (also known as UK Plessey).
  *
@@ -118,8 +120,8 @@ public class Plessey extends Symbol {
         if (checkDigitInHumanReadableText) {
             int i1 = bits[bits.length - 8] | (bits[bits.length - 7] << 1) | (bits[bits.length - 6] << 2) | (bits[bits.length - 5] << 3);
             int i2 = bits[bits.length - 4] | (bits[bits.length - 3] << 1) | (bits[bits.length - 2] << 2) | (bits[bits.length - 1] << 3);
-            readable += Integer.toHexString(i1).toUpperCase();
-            readable += Integer.toHexString(i2).toUpperCase();
+            readable += Integer.toHexString(i1).toUpperCase(Locale.ROOT);
+            readable += Integer.toHexString(i2).toUpperCase(Locale.ROOT);
         }
 
         pattern = new String[] { intermediate.toString() };

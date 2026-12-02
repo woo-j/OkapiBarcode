@@ -55,10 +55,12 @@ public class JapanPost extends Symbol {
     @Override
     protected void encode() {
 
-        content = content.toUpperCase(Locale.ENGLISH);
+        content = content.toUpperCase(Locale.ROOT);
+
         if (!content.matches("[0-9A-Z\\-]*")) {
             throw OkapiInputException.invalidCharactersInInput();
         }
+
         if (content.length() > 20) {
             throw OkapiInputException.inputTooLong();
         }

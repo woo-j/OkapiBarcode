@@ -16,6 +16,8 @@
 
 package uk.org.okapibarcode;
 
+import java.util.Locale;
+
 import com.beust.jcommander.Parameter;
 
 import uk.org.okapibarcode.backend.HumanReadableLocation;
@@ -206,7 +208,7 @@ public class Settings {
         Color inkColour = Color.BLACK;
         String fgColour;
 
-        fgColour = foregroundColour.toUpperCase();
+        fgColour = foregroundColour.toUpperCase(Locale.ROOT);
 
         if (fgColour.matches("[0-9A-F]{6}")) {
             int rgb = Integer.parseInt(fgColour, 16);
@@ -223,7 +225,7 @@ public class Settings {
         Color paperColour = Color.WHITE;
         String bgColour;
 
-        bgColour = backgroundColour.toUpperCase();
+        bgColour = backgroundColour.toUpperCase(Locale.ROOT);
 
         if (bgColour.matches("[0-9A-F]{6}")) {
             int rgb = Integer.parseInt(bgColour, 16);

@@ -20,6 +20,7 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.Locale;
 
 import javax.imageio.ImageIO;
 import javax.swing.JPanel;
@@ -40,7 +41,7 @@ public class SaveImage {
         String extension;
         int i = file.getName().lastIndexOf('.');
         if (i > 0) {
-            extension = file.getName().substring(i + 1).toLowerCase();
+            extension = file.getName().substring(i + 1).toLowerCase(Locale.ROOT);
         } else {
             extension = "png";
         }

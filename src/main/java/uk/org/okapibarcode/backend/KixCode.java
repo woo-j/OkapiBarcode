@@ -56,7 +56,7 @@ public class KixCode extends Symbol {
     @Override
     protected void encode() {
 
-        content = content.toUpperCase(Locale.ENGLISH);
+        content = content.toUpperCase(Locale.ROOT);
 
         if(!content.matches("[0-9A-Z]+")) {
             throw OkapiInputException.invalidCharactersInInput();

@@ -52,6 +52,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -763,7 +764,7 @@ public class SymbolTest {
                 throw new OkapiInternalException("Test should set " + name + " before content has been set, not after");
             }
             // set each symbol property using the corresponding setter method
-            String setterName = "set" + name.substring(0, 1).toUpperCase() + name.substring(1);
+            String setterName = "set" + name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1);
             Method setter = getMethod(symbol.getClass(), setterName, byte[].class);
             assertNotNull(setter, "unable to find method " + setterName);
             Object setterValue = invoke(symbol, setter, value);
@@ -1105,7 +1106,7 @@ public class SymbolTest {
 
         List< Object[] > data = new ArrayList<>();
         for (Class< ? extends Symbol > symbol : symbols) {
-            String symbolName = symbol.getSimpleName().toLowerCase();
+            String symbolName = symbol.getSimpleName().toLowerCase(Locale.ROOT);
             if (symbolFilter == null || symbolFilter.isEmpty() || symbolFilter.equalsIgnoreCase(symbolName)) {
                 String dir = "src/test/resources/" + backend.replace('.', '/') + "/" + symbolName;
                 for (File file : getPropertiesFiles(dir)) {

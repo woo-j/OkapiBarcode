@@ -20,6 +20,7 @@ import static uk.org.okapibarcode.util.Arrays.contains;
 import static uk.org.okapibarcode.util.Arrays.insertArray;
 
 import java.util.Arrays;
+import java.util.Locale;
 
 import uk.org.okapibarcode.graphics.Circle;
 import uk.org.okapibarcode.graphics.Hexagon;
@@ -519,7 +520,7 @@ public class MaxiCode extends Symbol {
         } else {
             assert mode == 3;
             // characters not encodable in Code Set A are converted to spaces
-            char[] chars = primaryData.substring(0, 6).toUpperCase().toCharArray();
+            char[] chars = primaryData.substring(0, 6).toUpperCase(Locale.ROOT).toCharArray();
             for (int i = 0; i < chars.length; i++) {
                 int set = MAXICODE_SET[chars[i]];
                 if (set != 0 && set != 1) {

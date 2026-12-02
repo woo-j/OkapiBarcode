@@ -28,7 +28,7 @@ package uk.org.okapibarcode.backend;
 public class UpnQr extends QrCode {
 
     public UpnQr() {
-        eciMode = 4;
+        eciModeRequested = 4;
         preferredVersion = 15;
         preferredEccLevel = EccLevel.M;
         improveEccLevelIfPossible = false;

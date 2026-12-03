@@ -614,6 +614,13 @@ public abstract class Symbol {
         return target;
     }
 
+    /**
+     * Converts the specified binary string into a pattern string, which encodes the
+     * sizes of alternating bars.
+     *
+     * @param bin the binary string
+     * @return the corresponding pattern string
+     */
     protected static String bin2pat(CharSequence bin) {
 
         int len = 0;
@@ -635,6 +642,16 @@ public abstract class Symbol {
         return pat.toString();
     }
 
+    /**
+     * Converts the specified binary array into a pattern string, which encodes the
+     * sizes of the alternating bars.
+     *
+     * @param bin the binary array
+     * @param index the start index
+     * @param size the number of bits to convert
+     * @param pat the string builder to use as a scratch pad
+     * @return the corresponding pattern string
+     */
     protected static String bin2pat(int[] bin, int index, int size, StringBuilder pat) {
 
         int len = 0;
@@ -657,6 +674,16 @@ public abstract class Symbol {
         return pat.toString();
     }
 
+    /**
+     * Converts the specified binary array into a pattern string, which encodes the
+     * sizes of the alternating bars.
+     *
+     * @param bin the binary array
+     * @param index the start index
+     * @param size the number of bits to convert
+     * @param pat the string builder to use as a scratch pad
+     * @return the corresponding pattern string
+     */
     protected static String bin2pat(boolean[] bin, int index, int size, StringBuilder pat) {
 
         int len = 0;
@@ -825,6 +852,9 @@ public abstract class Symbol {
         infoLine("ECI Charset: ", eci.charset.name());
     }
 
+    /**
+     * Determines the ECI that should be used to encode the specified content.
+     */
     protected static EciMode determineEci(String content, int eciMode) {
 
         EciMode eci;
@@ -843,6 +873,10 @@ public abstract class Symbol {
         return eci;
     }
 
+    /**
+     * Encodes the specified string to bytes using the specified character set. If the string
+     * contains FNC escape sequences, FNC values are inserted.
+     */
     protected static int[] toBytes(String s, Charset charset, int... suffix) {
 
         if (ISO_8859_1.equals(charset)) {
@@ -944,8 +978,14 @@ public abstract class Symbol {
         return data;
     }
 
+    /**
+     * Encodes the barcode content, building the internal representation of the encoded content.
+     */
     protected abstract void encode();
 
+    /**
+     * Plots the symbol, transforming the encoded internal representation into graphical elements.
+     */
     protected void plotSymbol() {
         double x, y, w, h;
         boolean black;
@@ -998,6 +1038,10 @@ public abstract class Symbol {
         }
     }
 
+    /**
+     * Resets the internal graphical elements, so that they can be reused. This allows
+     * a single symbol instance to be reused to encode multiple barcodes.
+     */
     protected void resetPlotElements() {
 
         symbolHeight = 0;
@@ -1205,6 +1249,9 @@ public abstract class Symbol {
         return split;
     }
 
+    /**
+     * Checks whether or not the specified data fits into the specified symbol.
+     */
     @FunctionalInterface
     protected interface FitsCheck< T extends Symbol > {
         boolean fits(String data, T testSymbol, boolean last);

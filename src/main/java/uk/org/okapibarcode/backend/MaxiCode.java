@@ -749,28 +749,33 @@ public class MaxiCode extends Symbol {
             if ((set[i] != current_set) && (set[i] != 6)) {
                 switch (set[i]) {
                     case 1:
-                        if (i + 1 < set.length && set[i + 1] == 1) {
+                        if (current_set > 2) {
+                            /* Latch A (code set C/D/E variant) */
+                            insert(i, 58);
+                            current_set = 1;
+                            length++;
+                        } else if (i + 1 < set.length && set[i + 1] == 1) {
                             if (i + 2 < set.length && set[i + 2] == 1) {
                                 if (i + 3 < set.length && set[i + 3] == 1) {
-                                    /* Latch A */
+                                    /* Latch A (code set B variant) */
                                     insert(i, 63);
                                     current_set = 1;
                                     length++;
                                     i += 3;
                                 } else {
-                                    /* 3 Shift A */
+                                    /* 3 Shift A (only available in code set B) */
                                     insert(i, 57);
                                     length++;
                                     i += 2;
                                 }
                             } else {
-                                /* 2 Shift A */
+                                /* 2 Shift A (only available in code set B) */
                                 insert(i, 56);
                                 length++;
                                 i++;
                             }
                         } else {
-                            /* Shift A */
+                            /* Shift A (only available in code set B) */
                             insert(i, 59);
                             length++;
                         }
@@ -782,8 +787,13 @@ public class MaxiCode extends Symbol {
                             current_set = 2;
                             length++;
                             i++;
+                        } else if (current_set > 2) {
+                            /* Latch B (this code set cannot use Shift B) */
+                            insert(i, 63);
+                            current_set = 2;
+                            length++;
                         } else {
-                            /* Shift B */
+                            /* Shift B (only available in code set A) */
                             insert(i, 59);
                             length++;
                         }

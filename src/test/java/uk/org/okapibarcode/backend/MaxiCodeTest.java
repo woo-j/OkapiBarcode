@@ -17,6 +17,7 @@
 package uk.org.okapibarcode.backend;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 
@@ -33,4 +34,18 @@ public class MaxiCodeTest {
         assertEquals(0, maxicode.getHumanReadableHeight());
     }
 
+    @Test
+    public void testPrimaryMessageGettersOutsideModes2And3() {
+        for (int mode : new int[] { 4, 5, 6 }) {
+            MaxiCode maxicode = new MaxiCode();
+            maxicode.setMode(mode);
+            maxicode.setContent("ABC");
+            OkapiInputException e1 = assertThrows(OkapiInputException.class, maxicode::getPostalCode);
+            OkapiInputException e2 = assertThrows(OkapiInputException.class, maxicode::getCountry);
+            OkapiInputException e3 = assertThrows(OkapiInputException.class, maxicode::getService);
+            assertEquals("Postal code is not available for MaxiCode mode: " + mode, e1.getMessage());
+            assertEquals("Country is not available for MaxiCode mode: " + mode, e2.getMessage());
+            assertEquals("Service is not available for MaxiCode mode: " + mode, e3.getMessage());
+        }
+    }
 }

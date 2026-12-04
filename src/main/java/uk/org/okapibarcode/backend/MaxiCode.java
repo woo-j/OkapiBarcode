@@ -25,13 +25,11 @@ import uk.org.okapibarcode.graphics.Circle;
 import uk.org.okapibarcode.graphics.Hexagon;
 
 /**
- * <p>
- * Implements MaxiCode according to ISO 16023:2000.
+ * <p>Implements MaxiCode according to ISO 16023:2000.
  *
- * <p>
- * MaxiCode employs a pattern of hexagons around a central 'bulls-eye'
- * finder pattern. Encoding in several modes is supported, but encoding in
- * Mode 2 and 3 require primary messages to be set.
+ * <p>MaxiCode employs a pattern of hexagons around a central 'bulls-eye' finder pattern.
+ * Encoding in several modes is supported, but encoding in Mode 2 and 3 require primary
+ * messages to be set.
  *
  * @author <a href="mailto:rstuart114@gmail.com">Robin Stuart</a>
  * @author Daniel Gredler
@@ -327,7 +325,7 @@ public class MaxiCode extends Symbol {
         eciProcess();
 
         // mode 2 -> mode 3 if postal code isn't strictly numeric
-        if (mode == 2) {
+        if (mode == 2 && primaryData != null) {
             for (int i = 0; i < 9 && i < primaryData.length(); i++) {
                 char c = primaryData.charAt(i);
                 if ((c < '0' || c > '9') && c != ' ') {
@@ -488,7 +486,7 @@ public class MaxiCode extends Symbol {
 
         assert mode == 2 || mode == 3;
 
-        if (primaryData.length() != 15) {
+        if (primaryData == null || primaryData.length() != 15) {
             throw new OkapiInputException("Invalid primary string");
         }
 

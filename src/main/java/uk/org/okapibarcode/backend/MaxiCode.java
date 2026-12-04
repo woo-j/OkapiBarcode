@@ -510,8 +510,8 @@ public class MaxiCode extends Symbol {
             if (index != -1) {
                 postalCode = postalCode.substring(0, index);
             }
-            while (country == 840 && postalCode.length() < 9) {
-                postalCode += "0"; // per Annex B, section B.1, paragraph 4.a
+            if (country == 840 && postalCode.length() == 5) {
+                postalCode += "0000"; // fill the "+4" with zeros, per Annex B, section B.1, paragraph 4.a
             }
         } else {
             assert mode == 3;
@@ -549,7 +549,7 @@ public class MaxiCode extends Symbol {
      */
     private static int[] getMode2PrimaryCodewords(String postalCode, int country, int service) {
 
-        int postcodeNum = Integer.parseInt(postalCode);
+        int postcodeNum = postalCode.isEmpty() ? 0 : Integer.parseInt(postalCode);
 
         int[] primary = new int[10];
         primary[0] = ((postcodeNum & 0x03) << 4) | 2;

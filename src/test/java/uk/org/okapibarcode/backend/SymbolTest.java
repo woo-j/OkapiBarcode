@@ -470,6 +470,9 @@ public class SymbolTest {
                 String postal = maxicode.getPostalCode();
                 String country = String.format("%03d", maxicode.getCountry());
                 String service = String.format("%03d", maxicode.getService());
+                if (maxicode.getMode() == 2 && postal.isEmpty()) {
+                    postal = "0"; // ZXing does not correctly parse zero-length mode 2 postal codes
+                }
                 return c.substring(0, 9) + postal + gs + country + gs + service + gs + c.substring(9);
             } else {
                 return s;

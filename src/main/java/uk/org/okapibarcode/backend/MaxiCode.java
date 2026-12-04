@@ -702,14 +702,9 @@ public class MaxiCode extends Symbol {
             }
         }
 
-        /* Find candidates for number compression (not allowed in primary message in modes 2 and 3). */
-        if (mode == 2 || mode == 3) {
-            j = 9;
-        } else {
-            j = 0;
-        }
+        /* Find candidates for number compression (9 digits, 9 codewords -> 6 codewords). */
         count = 0;
-        for (i = j; i < 143; i++) {
+        for (i = 0; i < 143; i++) {
             if (set[i] == 1 && character[i] >= 48 && character[i] <= 57) {
                 /* Character is a number */
                 count++;
@@ -839,7 +834,7 @@ public class MaxiCode extends Symbol {
 
         /* Number compression has not been forgotten! It's handled below. */
         i = 0;
-        do {
+        while (i + 8 < set.length) {
             if (set[i] == 6) {
                 /* Number compression */
                 int value = 0;
@@ -854,15 +849,20 @@ public class MaxiCode extends Symbol {
                 character[i + 4] = (value & 0xfc0) >> 6;
                 character[i + 5] = (value & 0x3f);
                 i += 6;
-                for (j = i; j < 140; j++) {
+                /* Shift everything left 3 spots, to fill saved space */
+                for (j = i; j < set.length - 3; j++) {
                     set[j] = set[j + 3];
                     character[j] = character[j + 3];
+                }
+                for (j = set.length - 3; j < set.length; j++) {
+                    set[j] = -1;
+                    character[j] = 0;
                 }
                 length -= 3;
             } else {
                 i++;
             }
-        } while (i < set.length);
+        }
 
         /* Inject ECI codes to beginning of data, according to Table 3 */
         if (eciMode != 3) {

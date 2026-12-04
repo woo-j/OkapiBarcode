@@ -473,7 +473,12 @@ public class SymbolTest {
                 if (maxicode.getMode() == 2 && postal.isEmpty()) {
                     postal = "0"; // ZXing does not correctly parse zero-length mode 2 postal codes
                 }
-                return c.substring(0, 9) + postal + gs + country + gs + service + gs + c.substring(9);
+                String primary = postal + gs + country + gs + service + gs;
+                if (c.startsWith("[)>\u001E01\u001D")) {
+                    return c.substring(0, 9) + primary + c.substring(9); // ZXing puts the header before the primary message
+                } else {
+                    return primary + c; // no header, ZXing starts with the primary message
+                }
             } else {
                 return s;
             }

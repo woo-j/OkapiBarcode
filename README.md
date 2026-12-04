@@ -183,6 +183,7 @@ tests check exact output image pixel values, and there are small differences in 
 - Codablock F: add customizable column count
 - Codablock F: fix various encoding errors
 - Telepen: support NUL and DEL correctly
+- MaxiCode: fix various encoding errors
 - Code 16k: fix various encoding errors
 - Code 128: simplify max size check
 - GS1 DataBar: allow empty content

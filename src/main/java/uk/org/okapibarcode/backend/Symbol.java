@@ -616,7 +616,7 @@ public abstract class Symbol {
 
     /**
      * Converts the specified binary string into a pattern string, which encodes the
-     * sizes of alternating bars.
+     * sizes of alternating bars and spaces.
      *
      * @param bin the binary string
      * @return the corresponding pattern string
@@ -644,7 +644,7 @@ public abstract class Symbol {
 
     /**
      * Converts the specified binary array into a pattern string, which encodes the
-     * sizes of the alternating bars.
+     * sizes of the alternating bars and spaces.
      *
      * @param bin the binary array
      * @param index the start index
@@ -676,7 +676,7 @@ public abstract class Symbol {
 
     /**
      * Converts the specified binary array into a pattern string, which encodes the
-     * sizes of the alternating bars.
+     * sizes of the alternating bars and spaces.
      *
      * @param bin the binary array
      * @param index the start index
@@ -875,7 +875,8 @@ public abstract class Symbol {
 
     /**
      * Encodes the specified string to bytes using the specified character set. If the string
-     * contains FNC escape sequences, FNC values are inserted.
+     * contains FNC escape sequences, FNC values are inserted. If the string cannot be encoded
+     * using the specified character set, this method returns {@code null}.
      */
     protected static int[] toBytes(String s, Charset charset, int... suffix) {
 

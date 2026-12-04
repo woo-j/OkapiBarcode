@@ -616,10 +616,8 @@ public class MaxiCode extends Symbol {
             throw OkapiInputException.inputTooLong();
         }
 
-        for (i = 0; i < 144; i++) {
-            set[i] = -1;
-            character[i] = 0;
-        }
+        Arrays.fill(set, -1);
+        Arrays.fill(character, 0);
 
         for (i = 0; i < length; i++) {
             /* Look up characters in table from Appendix A - this gives
@@ -703,16 +701,6 @@ public class MaxiCode extends Symbol {
             }
         }
 
-        for (i = length; i < set.length; i++) {
-            /* Add the padding */
-            if (set[length - 1] == 2) {
-                set[i] = 2;
-            } else {
-                set[i] = 1;
-            }
-            character[i] = 33;
-        }
-
         /* Find candidates for number compression (not allowed in primary message in modes 2 and 3). */
         if (mode == 2 || mode == 3) {
             j = 9;
@@ -745,7 +733,7 @@ public class MaxiCode extends Symbol {
         /* Add shift and latch characters */
         current_set = 1;
         i = 0;
-        do {
+        while (i < length && i < set.length) {
             if ((set[i] != current_set) && (set[i] != 6)) {
                 switch (set[i]) {
                     case 1:
@@ -804,7 +792,7 @@ public class MaxiCode extends Symbol {
                             insert(i, 60);
                             insert(i, 60);
                             current_set = 3;
-                            length++;
+                            length += 2;
                             i += 3;
                         } else {
                             /* Shift C */
@@ -818,7 +806,7 @@ public class MaxiCode extends Symbol {
                             insert(i, 61);
                             insert(i, 61);
                             current_set = 4;
-                            length++;
+                            length += 2;
                             i += 3;
                         } else {
                             /* Shift D */
@@ -832,7 +820,7 @@ public class MaxiCode extends Symbol {
                             insert(i, 62);
                             insert(i, 62);
                             current_set = 5;
-                            length++;
+                            length += 2;
                             i += 3;
                         } else {
                             /* Shift E */
@@ -846,7 +834,7 @@ public class MaxiCode extends Symbol {
                 i++;
             }
             i++;
-        } while (i < set.length);
+        }
 
         /* Number compression has not been forgotten! It's handled below. */
         i = 0;
@@ -902,6 +890,24 @@ public class MaxiCode extends Symbol {
             }
         }
 
+        /* Add any padding */
+        if (length < set.length) {
+            i = length;
+            if (current_set > 2) {
+                /* Latch A */
+                current_set = 1;
+                set[i] = current_set;
+                character[i] = 58;
+                i++;
+            }
+            while (i < set.length) {
+                /* PAD */
+                set[i] = current_set;
+                character[i] = 33;
+                i++;
+            }
+        }
+
         /* Make sure we haven't exceeded the maximum data length. */
         int maxLength;
         if (mode == 2 || mode == 3) {
@@ -911,6 +917,9 @@ public class MaxiCode extends Symbol {
         } else {
             assert mode == 5;
             maxLength = 77;
+        }
+        if (structuredAppendTotal > 1 || structuredAppendForced) {
+            length += 2;
         }
         if (length > maxLength) {
             throw OkapiInputException.inputTooLong();

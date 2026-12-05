@@ -140,16 +140,10 @@ public final class PostScriptRenderer implements SymbolRenderer {
                 break;
         }
 
-        String title;
-        if (content.isEmpty()) {
-            title = "OkapiBarcode Generated Symbol";
-        } else {
-            title = content;
-        }
-
         try (CustomWriter writer = new CustomWriter(this.writer)) {
 
             // Header
+            CharSequence title = cleanComment(content, "OkapiBarcode Generated Symbol");
             writer.append("%!PS-Adobe-3.0 EPSF-3.0\n");
             writer.append("%%Creator: OkapiBarcode\n");
             writer.append("%%Title: ").append(title).append('\n');
@@ -223,8 +217,10 @@ public final class PostScriptRenderer implements SymbolRenderer {
             }
 
             // Text
+            CharSequence fontName = cleanFontName(symbol.getFont() != null ? symbol.getFont().getPSName() : symbol.getFontName(), "Helvetica");
             for (int i = 0; i < symbol.getTexts().size(); i++) {
                 TextBox text = symbol.getTexts().get(i);
+                CharSequence string = cleanString(text.text);
                 TextAlignment alignment = (text.alignment == JUSTIFY && text.text.length() == 1 ? CENTER : text.alignment);
                 if (i == 0) {
                     writer.append("TE\n");
@@ -233,7 +229,7 @@ public final class PostScriptRenderer implements SymbolRenderer {
                           .append(ink.blue / 255.0).append(" setrgbcolor\n");
                 }
                 writer.append("matrix currentmatrix\n");
-                writer.append("/").append(symbol.getFontName()).append(" findfont\n");
+                writer.append("/").append(fontName).append(" findfont\n");
                 writer.append(symbol.getFontSize() * magnification).append(" scalefont setfont\n");
                 double y = height - (text.y * magnification) - marginY;
                 switch (alignment) {
@@ -241,14 +237,14 @@ public final class PostScriptRenderer implements SymbolRenderer {
                         double leftX = (magnification * text.x) + marginX;
                         writer.append(" 0 0 moveto ").append(leftX).append(" ").append(y)
                               .append(" translate 0.00 rotate 0 0 moveto\n");
-                        writer.append(" (").append(text.text).append(") show\n");
+                        writer.append(" (").append(string).append(") show\n");
                         break;
                     case JUSTIFY:
                         double textX = (magnification * text.x) + marginX;
                         double textW = (magnification * text.width);
                         writer.append(" 0 0 moveto ").append(textX).append(" ").append(y)
                               .append(" translate 0.00 rotate 0 0 moveto\n");
-                        writer.append(" (").append(text.text).append(") dup stringwidth pop ")
+                        writer.append(" (").append(string).append(") dup stringwidth pop ")
                               .append(textW).append(" sub neg 1 index length 1 sub div 0")
                               .append(" 3 -1 roll ashow\n");
                         break;
@@ -256,19 +252,19 @@ public final class PostScriptRenderer implements SymbolRenderer {
                         double rightX = (magnification * text.x) + (magnification * text.width) + marginX;
                         writer.append(" 0 0 moveto ").append(rightX).append(" ").append(y)
                               .append(" translate 0.00 rotate 0 0 moveto\n");
-                        writer.append(" (").append(text.text).append(") stringwidth\n");
+                        writer.append(" (").append(string).append(") stringwidth\n");
                         writer.append("pop\n");
                         writer.append("-1 mul 0 rmoveto\n");
-                        writer.append(" (").append(text.text).append(") show\n");
+                        writer.append(" (").append(string).append(") show\n");
                         break;
                     case CENTER:
                         double centerX = (magnification * text.x) + (magnification * text.width / 2) + marginX;
                         writer.append(" 0 0 moveto ").append(centerX).append(" ").append(y)
                               .append(" translate 0.00 rotate 0 0 moveto\n");
-                        writer.append(" (").append(text.text).append(") stringwidth\n");
+                        writer.append(" (").append(string).append(") stringwidth\n");
                         writer.append("pop\n");
                         writer.append("-2 div 0 rmoveto\n");
-                        writer.append(" (").append(text.text).append(") show\n");
+                        writer.append(" (").append(string).append(") show\n");
                         break;
                     default:
                         throw new OkapiInternalException("Unknown alignment: " + alignment);
@@ -325,5 +321,71 @@ public final class PostScriptRenderer implements SymbolRenderer {
             // Footer
             writer.append("\nshowpage\n");
         }
+    }
+
+    /**
+     * Removes new line and form feed characters from the specified string, since these signal
+     * the end of a PostScript comment.
+     *
+     * @param s the comment text to sanitize
+     * @param defaultValue the default value to use if the string contains no valid characters
+     * @return the sanitized comment text
+     */
+    private static CharSequence cleanComment(String s, String defaultValue) {
+        int len = s.length();
+        StringBuilder output = new StringBuilder(len);
+        for (int i = 0; i < len; i++) {
+            char c = s.charAt(i);
+            if (c != '\n' && c != '\r' && c != '\f') {
+                output.append(c);
+            }
+        }
+        return output.length() > 0 ? output : defaultValue;
+    }
+
+    /**
+     * Escapes characters in the specified string which have special meaning when used in
+     * PostScript literal text strings.
+     *
+     * @param s the string text to sanitize
+     * @return the sanitized string text
+     */
+    private static CharSequence cleanString(String s) {
+        int len = s.length();
+        StringBuilder output = new StringBuilder(len);
+        for (int i = 0; i < len; i++) {
+            char c = s.charAt(i);
+            if (c == '\\' || c == '(' || c == ')') {
+                output.append('\\');
+            }
+            output.append(c);
+        }
+        return output;
+    }
+
+    /**
+     * Removes characters which cannot be included in PostScript font names from the specified
+     * string.
+     *
+     * @param s the font name to sanitize
+     * @param defaultValue the default value to use if the string contains no valid characters
+     * @return the sanitized font name
+     */
+    private static CharSequence cleanFontName(String s, String defaultValue) {
+        int len = s.length();
+        StringBuilder output = new StringBuilder(len);
+        for (int i = 0; i < len; i++) {
+            char c = s.charAt(i);
+            if (c >= '!' && c <= '~' &&
+                c != '(' && c != ')' &&
+                c != '<' && c != '>' &&
+                c != '[' && c != ']' &&
+                c != '{' && c != '}' &&
+                c != '/' && c != '%') {
+                output.append(c);
+            }
+        }
+        output.setLength(Math.min(output.length(), 127));
+        return output.length() > 0 ? output : defaultValue;
     }
 }

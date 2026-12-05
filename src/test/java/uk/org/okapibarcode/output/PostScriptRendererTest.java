@@ -266,6 +266,27 @@ public class PostScriptRendererTest {
         test(code93, 1.2, Color.WHITE, Color.BLACK, "code93-with-rotation-360.eps", -360);
     }
 
+    @Test
+    public void testCode93WithNastyChars() throws IOException {
+        Code93 code93 = new Code93();
+        code93.setQuietZoneHorizontal(20);
+        code93.setQuietZoneVertical(5);
+        code93.setFontName("FONT(1)\r[2]\n<3>\f{4}\b\\5/\t%6!~");
+        code93.setContent("CONTENT(1)\r[2]\n<3>\f{4}\b\\5/\t%6!~");
+        test(code93, 1, Color.WHITE, Color.BLACK, "code93-nasty-chars.eps", 0);
+    }
+
+    @Test
+    public void testCode93WithOnlyNastyChars() throws IOException {
+        Code93 code93 = new Code93();
+        code93.setQuietZoneHorizontal(20);
+        code93.setQuietZoneVertical(5);
+        code93.setShowCheckDigits(false);
+        code93.setFontName("()\r[]\n<>\f{}\b/\t%");
+        code93.setContent("\r\n\f");
+        test(code93, 1, Color.WHITE, Color.BLACK, "code93-only-nasty-chars.eps", 0);
+    }
+
     private void test(Symbol symbol, double magnification, Color paper, Color ink, String expectationFile, int rotation) throws IOException {
         test(symbol, magnification, paper, ink, expectationFile, rotation, true);
         test(symbol, magnification, paper, ink, expectationFile, rotation, false);

@@ -282,19 +282,19 @@ public class SvgRendererTest {
         test(code93, 1.2, Color.WHITE, Color.BLACK, "code93-with-rotation-90.svg", true, -270);
     }
 
-    private void test(Symbol symbol, double magnification, Color paper, Color ink, String expectationFile, boolean xmlProlog, int rotation) throws IOException {
+    private static void test(Symbol symbol, double magnification, Color paper, Color ink, String expectationFile, boolean xmlProlog, int rotation) throws IOException {
         test(symbol, magnification, paper, ink, expectationFile, xmlProlog, rotation, true);
         test(symbol, magnification, paper, ink, expectationFile, xmlProlog, rotation, false);
     }
 
-    private void test(Symbol symbol, double magnification, Color paper, Color ink, String expectationFile, boolean xmlProlog, int rotation, boolean withWriter) throws IOException {
+    private static void test(Symbol symbol, double magnification, Color paper, Color ink, String expectationFile, boolean xmlProlog, int rotation, boolean withWriter) throws IOException {
 
         String actual = withWriter ?
             renderToWriter(symbol, magnification, paper, ink, xmlProlog, rotation) :
             renderToOutputStream(symbol, magnification, paper, ink, xmlProlog, rotation);
         BufferedReader actualReader = new BufferedReader(new StringReader(actual));
 
-        InputStream is = getClass().getResourceAsStream(expectationFile);
+        InputStream is = SvgRendererTest.class.getResourceAsStream(expectationFile);
         byte[] expectedBytes = new byte[is.available()];
         is.read(expectedBytes);
         String expected = new String(expectedBytes, StandardCharsets.UTF_8);
@@ -311,14 +311,14 @@ public class SvgRendererTest {
         }
     }
 
-    private String renderToOutputStream(Symbol symbol, double magnification, Color paper, Color ink, boolean xmlProlog, int rotation) throws IOException {
+    private static String renderToOutputStream(Symbol symbol, double magnification, Color paper, Color ink, boolean xmlProlog, int rotation) throws IOException {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         SvgRenderer renderer = new SvgRenderer(baos, magnification, paper, ink, xmlProlog, rotation);
         renderer.render(symbol);
         return new String(baos.toByteArray(), StandardCharsets.UTF_8);
     }
 
-    private String renderToWriter(Symbol symbol, double magnification, Color paper, Color ink, boolean xmlProlog, int rotation) throws IOException {
+    private static String renderToWriter(Symbol symbol, double magnification, Color paper, Color ink, boolean xmlProlog, int rotation) throws IOException {
         StringWriter sw = new StringWriter();
         SvgRenderer renderer = new SvgRenderer(sw, magnification, paper, ink, xmlProlog, rotation);
         renderer.render(symbol);

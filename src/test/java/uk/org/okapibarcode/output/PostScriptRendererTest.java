@@ -271,8 +271,8 @@ public class PostScriptRendererTest {
         Code93 code93 = new Code93();
         code93.setQuietZoneHorizontal(20);
         code93.setQuietZoneVertical(5);
-        code93.setFontName("FONT(1)\r[2]\n<3>\f{4}\b\\5/\t%6!~");
-        code93.setContent("CONTENT(1)\r[2]\n<3>\f{4}\b\\5/\t%6!~");
+        code93.setFontName("FONT(1)\r[2]\n<3>\f{4}\b\\5/\t%6!\u007F~");
+        code93.setContent("CONTENT(1)\r[2]\n<3>\f{4}\b\\5/\t%6!\u007F~");
         test(code93, 1, Color.WHITE, Color.BLACK, "code93-nasty-chars.eps", 0);
     }
 
@@ -287,19 +287,19 @@ public class PostScriptRendererTest {
         test(code93, 1, Color.WHITE, Color.BLACK, "code93-only-nasty-chars.eps", 0);
     }
 
-    private void test(Symbol symbol, double magnification, Color paper, Color ink, String expectationFile, int rotation) throws IOException {
+    private static void test(Symbol symbol, double magnification, Color paper, Color ink, String expectationFile, int rotation) throws IOException {
         test(symbol, magnification, paper, ink, expectationFile, rotation, true);
         test(symbol, magnification, paper, ink, expectationFile, rotation, false);
     }
 
-    private void test(Symbol symbol, double magnification, Color paper, Color ink, String expectationFile, int rotation, boolean withWriter) throws IOException {
+    private static void test(Symbol symbol, double magnification, Color paper, Color ink, String expectationFile, int rotation, boolean withWriter) throws IOException {
 
         String actual = withWriter ?
             renderToWriter(symbol, magnification, paper, ink, rotation) :
             renderToOutputStream(symbol, magnification, paper, ink, rotation);
         BufferedReader actualReader = new BufferedReader(new StringReader(actual));
 
-        InputStream is = getClass().getResourceAsStream(expectationFile);
+        InputStream is = PostScriptRendererTest.class.getResourceAsStream(expectationFile);
         byte[] expectedBytes = new byte[is.available()];
         is.read(expectedBytes);
         String expected = new String(expectedBytes, StandardCharsets.UTF_8);
@@ -316,14 +316,14 @@ public class PostScriptRendererTest {
         }
     }
 
-    private String renderToOutputStream(Symbol symbol, double magnification, Color paper, Color ink, int rotation) throws IOException {
+    private static String renderToOutputStream(Symbol symbol, double magnification, Color paper, Color ink, int rotation) throws IOException {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         PostScriptRenderer renderer = new PostScriptRenderer(baos, magnification, paper, ink, rotation);
         renderer.render(symbol);
         return new String(baos.toByteArray(), StandardCharsets.UTF_8);
     }
 
-    private String renderToWriter(Symbol symbol, double magnification, Color paper, Color ink, int rotation) throws IOException {
+    private static String renderToWriter(Symbol symbol, double magnification, Color paper, Color ink, int rotation) throws IOException {
         StringWriter sw = new StringWriter();
         PostScriptRenderer renderer = new PostScriptRenderer(sw, magnification, paper, ink, rotation);
         renderer.render(symbol);

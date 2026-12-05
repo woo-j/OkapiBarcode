@@ -46,6 +46,9 @@ import uk.org.okapibarcode.graphics.TextBox;
  */
 public final class PostScriptRenderer implements SymbolRenderer {
 
+    /** Octal digits, for octal string conversion. */
+    private static final char[] OCTAL_DIGITS = "01234567".toCharArray();
+
     /** The writer to render to. */
     private final Writer writer;
 
@@ -345,7 +348,8 @@ public final class PostScriptRenderer implements SymbolRenderer {
 
     /**
      * Escapes characters in the specified string which have special meaning when used in
-     * PostScript literal text strings.
+     * PostScript literal text strings. Also escapes control characters using octal notation,
+     * for maximum compatibility with PostScript readers.
      *
      * @param s the string text to sanitize
      * @return the sanitized string text
@@ -356,9 +360,12 @@ public final class PostScriptRenderer implements SymbolRenderer {
         for (int i = 0; i < len; i++) {
             char c = s.charAt(i);
             if (c == '\\' || c == '(' || c == ')') {
-                output.append('\\');
+                output.append('\\').append(c); // requires escape
+            } else if (c < ' ' || c == '\u007F') {
+                output.append('\\').append(toOctal(c)); // ASCII control char
+            } else {
+                output.append(c); // normal char
             }
-            output.append(c);
         }
         return output;
     }
@@ -387,5 +394,14 @@ public final class PostScriptRenderer implements SymbolRenderer {
         }
         output.setLength(Math.min(output.length(), 127));
         return output.length() > 0 ? output : defaultValue;
+    }
+
+    private static char[] toOctal(char c) {
+        assert c <= 0xFF;
+        return new char[] {
+            OCTAL_DIGITS[c / 64],
+            OCTAL_DIGITS[(c / 8) % 8],
+            OCTAL_DIGITS[c % 8]
+        };
     }
 }

@@ -281,7 +281,7 @@ public final class SvgRenderer implements SymbolRenderer {
      * @param s the string to be cleaned / sanitized
      * @return the cleaned / sanitized string
      */
-    protected CharSequence clean(String s) {
+    private static CharSequence clean(String s) {
         int len = s.length();
         StringBuilder output = new StringBuilder(len);
         for (int i = 0 ; i < len;) {

@@ -322,7 +322,7 @@ public final class PostScriptRenderer implements SymbolRenderer {
             }
 
             // Footer
-            writer.append("\nshowpage\n");
+            writer.append("showpage\n");
         }
     }
 

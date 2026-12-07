@@ -17,7 +17,6 @@
 package uk.org.okapibarcode.output;
 
 import java.io.Closeable;
-import java.io.Flushable;
 import java.io.IOException;
 import java.io.Writer;
 
@@ -27,7 +26,7 @@ import java.io.Writer;
  *
  * @author Daniel Gredler
  */
-final class CustomWriter implements Appendable, Closeable, Flushable {
+final class CustomWriter implements Appendable, Closeable {
 
     private final Writer writer; // wrapped writer
     private final char[] buffer; // for number formatting
@@ -104,10 +103,5 @@ final class CustomWriter implements Appendable, Closeable, Flushable {
     @Override
     public void close() throws IOException {
         writer.close();
-    }
-
-    @Override
-    public void flush() throws IOException {
-        writer.flush();
     }
 }

@@ -203,7 +203,7 @@ class Pdf417AutoStructuredAppendTest {
         }
     }
 
-    private byte[] bytes(int length) {
+    private static byte[] bytes(int length) {
         byte[] bytes = new byte[length];
         for (int i = 0; i < bytes.length; i++) {
             bytes[i] = (byte) i;
@@ -234,7 +234,7 @@ class Pdf417AutoStructuredAppendTest {
         int mag = 5;
         BufferedImage img = new BufferedImage(barcode.getWidth() * mag, barcode.getHeight() * mag, TYPE_BYTE_BINARY);
         Graphics2D g2d = img.createGraphics();
-        Java2DRenderer renderer = new Java2DRenderer(g2d, mag, WHITE, BLACK);
+        Java2DRenderer renderer = new Java2DRenderer(g2d, mag, WHITE, BLACK, 0);
         renderer.render(barcode);
         g2d.dispose();
         return img;

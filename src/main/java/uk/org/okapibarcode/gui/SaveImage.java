@@ -61,11 +61,11 @@ public class SaveImage {
                 ImageIO.write(bi, extension, file);
                 break;
             case "svg":
-                SvgRenderer svg = new SvgRenderer(new FileOutputStream(file), OkapiUI.factor, paper, ink, true);
+                SvgRenderer svg = new SvgRenderer(new FileOutputStream(file), OkapiUI.factor, paper, ink, true, 0);
                 svg.render(OkapiUI.symbol);
                 break;
             case "eps":
-                PostScriptRenderer eps = new PostScriptRenderer(new FileOutputStream(file), OkapiUI.factor, paper, ink);
+                PostScriptRenderer eps = new PostScriptRenderer(new FileOutputStream(file), OkapiUI.factor, paper, ink, 0);
                 eps.render(OkapiUI.symbol);
                 break;
             default:

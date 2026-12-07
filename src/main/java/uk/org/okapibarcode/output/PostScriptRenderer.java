@@ -71,19 +71,7 @@ public final class PostScriptRenderer implements SymbolRenderer {
      * @param magnification the magnification factor to apply
      * @param paper the paper (background) color
      * @param ink the ink (foreground) color
-     */
-    public PostScriptRenderer(Writer writer, double magnification, Color paper, Color ink) {
-        this(writer, magnification, paper, ink, 0);
-    }
-
-    /**
-     * Creates a new PostScript renderer.
-     *
-     * @param writer the writer to render to
-     * @param magnification the magnification factor to apply
-     * @param paper the paper (background) color
-     * @param ink the ink (foreground) color
-     * @param rotation the clockwise rotation of the symbol in degrees (must be a multiple of 90)
+     * @param rotation the clockwise rotation of the symbol in degrees (must be a multiple of 90; use 0 for no rotation)
      */
     public PostScriptRenderer(Writer writer, double magnification, Color paper, Color ink, int rotation) {
         this.writer = Objects.requireNonNull(writer);
@@ -100,19 +88,7 @@ public final class PostScriptRenderer implements SymbolRenderer {
      * @param magnification the magnification factor to apply
      * @param paper the paper (background) color
      * @param ink the ink (foreground) color
-     */
-    public PostScriptRenderer(OutputStream out, double magnification, Color paper, Color ink) {
-        this(out, magnification, paper, ink, 0);
-    }
-
-    /**
-     * Creates a new PostScript renderer.
-     *
-     * @param out the output stream to render to
-     * @param magnification the magnification factor to apply
-     * @param paper the paper (background) color
-     * @param ink the ink (foreground) color
-     * @param rotation the clockwise rotation of the symbol in degrees (must be a multiple of 90)
+     * @param rotation the clockwise rotation of the symbol in degrees (must be a multiple of 90; use 0 for no rotation)
      */
     public PostScriptRenderer(OutputStream out, double magnification, Color paper, Color ink, int rotation) {
         this(new BufferedWriter(new OutputStreamWriter(Objects.requireNonNull(out), UTF_8), 512),

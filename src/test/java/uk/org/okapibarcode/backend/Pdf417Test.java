@@ -62,7 +62,7 @@ public class Pdf417Test {
 
         BufferedImage img = new BufferedImage(barcode.getWidth(), barcode.getHeight(), BufferedImage.TYPE_BYTE_BINARY);
         Graphics2D g2d = img.createGraphics();
-        Java2DRenderer renderer = new Java2DRenderer(g2d, 1, Color.WHITE, Color.BLACK);
+        Java2DRenderer renderer = new Java2DRenderer(g2d, 1, Color.WHITE, Color.BLACK, 0);
         renderer.render(barcode);
         g2d.dispose();
 

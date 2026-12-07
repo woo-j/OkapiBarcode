@@ -798,7 +798,7 @@ public class MakeBarcode {
                     //g2d.setBackground(paper);
                     g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-                    Java2DRenderer renderer = new Java2DRenderer(g2d, 1, paper, ink);
+                    Java2DRenderer renderer = new Java2DRenderer(g2d, 1, paper, ink, 0);
                     System.out.printf("MakeBarcode\n");
                     renderer.render(symbol);
 
@@ -809,11 +809,11 @@ public class MakeBarcode {
                     }
                     break;
                 case "svg":
-                    SvgRenderer svg = new SvgRenderer(new FileOutputStream(file), 1, paper, ink, true);
+                    SvgRenderer svg = new SvgRenderer(new FileOutputStream(file), 1, paper, ink, true, 0);
                     svg.render(symbol);
                     break;
                 case "eps":
-                    PostScriptRenderer eps = new PostScriptRenderer(new FileOutputStream(file), 1, paper, ink);
+                    PostScriptRenderer eps = new PostScriptRenderer(new FileOutputStream(file), 1, paper, ink, 0);
                     eps.render(symbol);
                     break;
                 default:
@@ -828,7 +828,7 @@ public class MakeBarcode {
         }
     }
 
-    private int eanCalculateVersion(String dataInput) {
+    private static int eanCalculateVersion(String dataInput) {
         /* Determine if EAN-8 or EAN-13 is being used */
 
         int length = 0;

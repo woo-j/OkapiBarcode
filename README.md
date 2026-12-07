@@ -177,6 +177,7 @@ tests check exact output image pixel values, and there are small differences in 
 
 #### Okapi Barcode 0.5.8
 - Do not shift barcodes down if user requests text above symbol but there is no text
+- Remove renderer constructors which are missing the rotation parameter
 - Micro QR Code: abbreviate terminator when possible
 - Micro QR Code: fix occasional encoding failure
 - Codablock F: add reader initialization support

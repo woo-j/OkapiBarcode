@@ -68,8 +68,8 @@ public class Java2DRendererTest {
         g2d.fillRect(0, 0, width, height);
         g2d.setColor(java.awt.Color.BLACK);
 
-        Java2DRenderer renderer1 = new Java2DRenderer(g2d, 4, null, Color.BLACK); // null paper -> no background drawn
-        Java2DRenderer renderer2 = new Java2DRenderer(g2d, 4, null, null); // null paper -> no background drawn, null ink -> uses g2d color
+        Java2DRenderer renderer1 = new Java2DRenderer(g2d, 4, null, Color.BLACK, 0); // null paper -> no background drawn
+        Java2DRenderer renderer2 = new Java2DRenderer(g2d, 4, null, null, 0); // null paper -> no background drawn, null ink -> uses g2d color
         g2d.translate(25, 25);
         renderer1.render(code128);
         g2d.translate(300, 0);
@@ -77,8 +77,8 @@ public class Java2DRendererTest {
         g2d.translate(100, 0);
         renderer2.render(maxicode);
 
-        Java2DRenderer renderer3 = new Java2DRenderer(g2d, 4, Color.WHITE, Color.BLACK);
-        Java2DRenderer renderer4 = new Java2DRenderer(g2d, 4, Color.WHITE, null); // null ink -> uses g2d color
+        Java2DRenderer renderer3 = new Java2DRenderer(g2d, 4, Color.WHITE, Color.BLACK, 0);
+        Java2DRenderer renderer4 = new Java2DRenderer(g2d, 4, Color.WHITE, null, 0); // null ink -> uses g2d color
         g2d.translate(-400, 300);
         renderer3.render(code128);
         g2d.translate(300, 0);

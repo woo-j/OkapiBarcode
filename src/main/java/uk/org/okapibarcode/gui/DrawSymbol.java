@@ -55,7 +55,7 @@ public class DrawSymbol extends JPanel {
 
         Color paper = new Color(OkapiUI.paperColour.getRGB());
         Color ink = new Color(OkapiUI.inkColour.getRGB());
-        Java2DRenderer renderer = new Java2DRenderer(g2d, OkapiUI.factor, paper, ink);
+        Java2DRenderer renderer = new Java2DRenderer(g2d, OkapiUI.factor, paper, ink, 0);
         renderer.render(OkapiUI.symbol);
     }
 }

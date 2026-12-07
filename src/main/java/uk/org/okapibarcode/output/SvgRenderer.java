@@ -75,21 +75,7 @@ public final class SvgRenderer implements SymbolRenderer {
      * @param ink the ink (foreground) color
      * @param xmlProlog whether or not to include the XML prolog in the output (usually {@code true} for
      *        standalone SVG documents, {@code false} for SVG content embedded directly in HTML documents)
-     */
-    public SvgRenderer(Writer writer, double magnification, Color paper, Color ink, boolean xmlProlog) {
-        this(writer, magnification, paper, ink, xmlProlog, 0);
-    }
-
-    /**
-     * Creates a new SVG renderer.
-     *
-     * @param writer the writer to render to
-     * @param magnification the magnification factor to apply
-     * @param paper the paper (background) color
-     * @param ink the ink (foreground) color
-     * @param xmlProlog whether or not to include the XML prolog in the output (usually {@code true} for
-     *        standalone SVG documents, {@code false} for SVG content embedded directly in HTML documents)
-     * @param rotation the clockwise rotation of the symbol in degrees (must be a multiple of 90)
+     * @param rotation the clockwise rotation of the symbol in degrees (must be a multiple of 90; use 0 for no rotation)
      */
     public SvgRenderer(Writer writer, double magnification, Color paper, Color ink, boolean xmlProlog, int rotation) {
         this.writer = Objects.requireNonNull(writer);
@@ -109,21 +95,7 @@ public final class SvgRenderer implements SymbolRenderer {
      * @param ink the ink (foreground) color
      * @param xmlProlog whether or not to include the XML prolog in the output (usually {@code true} for
      *        standalone SVG documents, {@code false} for SVG content embedded directly in HTML documents)
-     */
-    public SvgRenderer(OutputStream out, double magnification, Color paper, Color ink, boolean xmlProlog) {
-        this(out, magnification, paper, ink, xmlProlog, 0);
-    }
-
-    /**
-     * Creates a new SVG renderer.
-     *
-     * @param out the output stream to render to
-     * @param magnification the magnification factor to apply
-     * @param paper the paper (background) color
-     * @param ink the ink (foreground) color
-     * @param xmlProlog whether or not to include the XML prolog in the output (usually {@code true} for
-     *        standalone SVG documents, {@code false} for SVG content embedded directly in HTML documents)
-     * @param rotation the clockwise rotation of the symbol in degrees (must be a multiple of 90)
+     * @param rotation the clockwise rotation of the symbol in degrees (must be a multiple of 90; use 0 for no rotation)
      */
     public SvgRenderer(OutputStream out, double magnification, Color paper, Color ink, boolean xmlProlog, int rotation) {
         this(new BufferedWriter(new OutputStreamWriter(Objects.requireNonNull(out), UTF_8), 512),

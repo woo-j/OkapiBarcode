@@ -109,7 +109,7 @@ class QrCodeAutoStructuredAppendTest {
         assertEquals("The specified template is too small to hold both data and structured append metadata", exception.getMessage());
     }
 
-    private byte[] bytes(int length) {
+    private static byte[] bytes(int length) {
         return "A".repeat(length).getBytes(ISO_8859_1);
     }
 
@@ -150,7 +150,7 @@ class QrCodeAutoStructuredAppendTest {
         int mag = 5;
         BufferedImage img = new BufferedImage(barcode.getWidth() * mag, barcode.getHeight() * mag, TYPE_BYTE_BINARY);
         Graphics2D g2d = img.createGraphics();
-        Java2DRenderer renderer = new Java2DRenderer(g2d, mag, WHITE, BLACK);
+        Java2DRenderer renderer = new Java2DRenderer(g2d, mag, WHITE, BLACK, 0);
         renderer.render(barcode);
         g2d.dispose();
         return img;

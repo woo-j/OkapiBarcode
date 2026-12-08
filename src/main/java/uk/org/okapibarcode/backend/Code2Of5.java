@@ -43,8 +43,8 @@ public class Code2Of5 extends Symbol {
          */
         INDUSTRIAL,
         /**
-         * International Air Transport Agency variation of Code 2 of 5. Encodes any length
-         * numeric input (digits 0-9) and does not include a check digit.
+         * International Air Transport Association variation of Code 2 of 5. Encodes any
+         * length numeric input (digits 0-9) and does not include a check digit.
          */
         IATA,
         /**
@@ -359,7 +359,7 @@ public class Code2Of5 extends Symbol {
 
         char checkDigit = checkDigit(readable, 9, 4);
         readable += checkDigit;
-        infoLine("Check digit: ", checkDigit);
+        infoLine("Check Digit: ", checkDigit);
 
         dest = "1111";
         for (i = 0; i < readable.length(); i += 2) {

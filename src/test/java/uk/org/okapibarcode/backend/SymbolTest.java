@@ -320,6 +320,8 @@ public class SymbolTest {
             Code2Of5 tof = (Code2Of5) symbol;
             if (tof.getMode() == Code2Of5.ToFMode.INTERLEAVED ||
                 tof.getMode() == Code2Of5.ToFMode.INTERLEAVED_WITH_CHECK_DIGIT ||
+                tof.getMode() == Code2Of5.ToFMode.DP_IDENTCODE ||
+                tof.getMode() == Code2Of5.ToFMode.DP_LEITCODE ||
                 tof.getMode() == Code2Of5.ToFMode.ITF14) {
                 // ZXing does not currently support empty content in ITF symbols
                 // ZXing does not currently support non-interleaved 2-of-5 variants
@@ -427,7 +429,10 @@ public class SymbolTest {
             return s.replaceFirst("^0{" + padding + "}", "");
         } else if (symbol instanceof Code2Of5) {
             Code2Of5 tof = (Code2Of5) symbol;
-            if (tof.getMode() == Code2Of5.ToFMode.INTERLEAVED_WITH_CHECK_DIGIT || tof.getMode() == Code2Of5.ToFMode.ITF14) {
+            if (tof.getMode() == Code2Of5.ToFMode.INTERLEAVED_WITH_CHECK_DIGIT ||
+                tof.getMode() == Code2Of5.ToFMode.DP_IDENTCODE ||
+                tof.getMode() == Code2Of5.ToFMode.DP_LEITCODE ||
+                tof.getMode() == Code2Of5.ToFMode.ITF14) {
                 // remove the checksum from the barcode content
                 return s.substring(0, s.length() - 1);
             }
@@ -490,6 +495,12 @@ public class SymbolTest {
             } else if (tof.getMode() == Code2Of5.ToFMode.INTERLEAVED_WITH_CHECK_DIGIT && s.length() % 2 == 0) {
                 // internally this would have been converted to an even number of digits (odd without the check digit)
                 return "0" + s;
+            } else if (tof.getMode() == Code2Of5.ToFMode.DP_IDENTCODE) {
+                // internally this would have been padded out to 12 digits (11 without the check digit)
+                return String.format("%011d", Long.parseLong(s));
+            } else if (tof.getMode() == Code2Of5.ToFMode.DP_LEITCODE) {
+                // internally this would have been padded out to 14 digits (13 without the check digit)
+                return String.format("%013d", Long.parseLong(s));
             } else if (tof.getMode() == Code2Of5.ToFMode.ITF14) {
                 // internally this would have been padded out to 14 digits (13 without the check digit)
                 return String.format("%013d", Long.parseLong(s));

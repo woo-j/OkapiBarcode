@@ -16,6 +16,7 @@
 
 package uk.org.okapibarcode.graphics;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -61,6 +62,15 @@ public class ColorTest {
         assertThrows(IllegalArgumentException.class, () -> new Color("ABCDE@"));
         assertThrows(IllegalArgumentException.class, () -> new Color("ABCDE`"));
         assertThrows(IllegalArgumentException.class, () -> new Color("ABCDEg"));
+
+        assertDoesNotThrow(() -> new Color(0, 0, 0));
+        assertDoesNotThrow(() -> new Color(255, 255, 255));
+        assertThrows(IllegalArgumentException.class, () -> new Color(-1, 0, 0));
+        assertThrows(IllegalArgumentException.class, () -> new Color(0, -1, 0));
+        assertThrows(IllegalArgumentException.class, () -> new Color(0, 0, -1));
+        assertThrows(IllegalArgumentException.class, () -> new Color(256, 0, 0));
+        assertThrows(IllegalArgumentException.class, () -> new Color(0, 256, 0));
+        assertThrows(IllegalArgumentException.class, () -> new Color(0, 0, 256));
     }
 
     private static void assertEqual(Color color1, Color color2) {

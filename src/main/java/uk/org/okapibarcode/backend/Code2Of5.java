@@ -33,8 +33,8 @@ public class Code2Of5 extends Symbol {
      */
     public enum ToFMode {
         /**
-         * Standard Code 2 of 5 mode, also known as Code 2 of 5 Matrix. Encodes any
-         * length numeric input (digits 0-9). This is the default mode.
+         * Standard Code 2 of 5, also known as Code 2 of 5 Matrix. Encodes any length
+         * numeric input (digits 0-9). This is the default mode.
          */
         MATRIX,
         /**
@@ -53,9 +53,9 @@ public class Code2Of5 extends Symbol {
          */
         DATA_LOGIC,
         /**
-         * Interleaved Code 2 of 5. Encodes pairs of numbers, and so can only encode an even
-         * number of digits (0-9). If an odd number of digits is entered a leading zero is
-         * added. No check digit is calculated.
+         * Interleaved Code 2 of 5. Encodes pairs of numbers, and so can only encode an
+         * even number of digits (0-9). If an odd number of digits is provided, a leading
+         * zero is added. No check digit is calculated.
          */
         INTERLEAVED,
         /**
@@ -66,17 +66,18 @@ public class Code2Of5 extends Symbol {
         INTERLEAVED_WITH_CHECK_DIGIT,
         /**
          * ITF-14, also known as UPC Shipping Container Symbol or Case Code. Requires a
-         * 13-digit numeric input (digits 0-9). One modulo-10 check digit is calculated.
+         * 13-digit numeric input. Input shorter than 13 digits is padded with zeros. One
+         * modulo-10 check digit is calculated.
          */
         ITF14,
         /**
-         * Deutsche Post Leitcode. Requires a 13-digit numerical input. Check digit is
-         * calculated.
+         * Deutsche Post Leitcode. Requires a 13-digit numeric input. Input shorter than
+         * 13 digits is padded with zeros. Check digit is calculated.
          */
         DP_LEITCODE,
         /**
-         * Deutsche Post Identcode. Requires an 11-digit numerical input. Check digit is
-         * calculated.
+         * Deutsche Post Identcode. Requires an 11-digit numeric input. Input shorter than
+         * 11 digits is padded with zeros. Check digit is calculated.
          */
         DP_IDENTCODE
     }
@@ -268,7 +269,7 @@ public class Code2Of5 extends Symbol {
         }
 
         if (addCheckDigit) {
-            char checkDigit = checkDigit(readable, 1, 3);
+            char checkDigit = checkDigit(readable, 3, 1);
             readable += checkDigit;
             infoLine("Check Digit: ", checkDigit);
         }
@@ -323,7 +324,7 @@ public class Code2Of5 extends Symbol {
         }
         readable += content;
 
-        char checkDigit = checkDigit(readable, 1, 3);
+        char checkDigit = checkDigit(readable, 3, 1);
         readable += checkDigit;
         infoLine("Check Digit: ", checkDigit);
 
@@ -357,7 +358,7 @@ public class Code2Of5 extends Symbol {
         }
         readable += content;
 
-        char checkDigit = checkDigit(readable, 9, 4);
+        char checkDigit = checkDigit(readable, 4, 9);
         readable += checkDigit;
         infoLine("Check Digit: ", checkDigit);
 
@@ -391,7 +392,7 @@ public class Code2Of5 extends Symbol {
         }
         readable += content;
 
-        char checkDigit = checkDigit(readable, 9, 4);
+        char checkDigit = checkDigit(readable, 4, 9);
         readable += checkDigit;
         infoLine("Check Digit: ", checkDigit);
 
@@ -408,12 +409,9 @@ public class Code2Of5 extends Symbol {
 
     private static char checkDigit(String s, int multiplier1, int multiplier2) {
         int count = 0;
-        for (int i = s.length() - 1; i >= 0; i--) {
-            if ((i & 1) != 0) {
-                count += multiplier1 * (s.charAt(i) - '0');
-            } else {
-                count += multiplier2 * (s.charAt(i) - '0');
-            }
+        for (int i = s.length() - 1, j = 0; i >= 0; i--, j++) {
+            int mult = ((j & 1) == 0 ? multiplier1 : multiplier2);
+            count += mult * (s.charAt(i) - '0');
         }
         return (char) (((10 - (count % 10)) % 10) + '0');
     }

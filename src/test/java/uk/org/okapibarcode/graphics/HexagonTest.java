@@ -18,6 +18,7 @@ package uk.org.okapibarcode.graphics;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 
@@ -43,6 +44,7 @@ public class HexagonTest {
 
         assertNotEqual(hex1, new Hexagon(9, 2, 1));
         assertNotEqual(hex1, new Hexagon(1, 9, 1));
+        assertNotEqual(hex1, new Hexagon(1, 2, 9));
     }
 
     private static void assertEqual(Hexagon hex1, Hexagon hex2) {
@@ -55,6 +57,10 @@ public class HexagonTest {
             assertEquals(hex1.getX(i), hex2.getX(i));
             assertEquals(hex1.getY(i), hex2.getY(i));
         }
+        assertThrows(IllegalArgumentException.class, () -> hex1.getX(-1));
+        assertThrows(IllegalArgumentException.class, () -> hex1.getY(-1));
+        assertThrows(IllegalArgumentException.class, () -> hex1.getX(6));
+        assertThrows(IllegalArgumentException.class, () -> hex1.getY(6));
     }
 
     private static void assertNotEqual(Hexagon hex1, Hexagon hex2) {

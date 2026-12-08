@@ -435,7 +435,7 @@ public class Code2Of5 extends Symbol {
 
         int offset = 0;
         if (mode == ToFMode.ITF14) {
-            offset = 20;
+            offset = 20 * moduleWidth;
         }
 
         for (int xBlock = 0; xBlock < pattern[0].length(); xBlock++) {
@@ -455,10 +455,11 @@ public class Code2Of5 extends Symbol {
 
         if (mode == ToFMode.ITF14) {
             // Add bounding box (top, bottom, left, right)
-            addRectangle(0, baseY, symbolWidth, 4);
-            addRectangle(0, baseY + symbolHeight - 4, symbolWidth, 4);
-            addRectangle(0, baseY, 4, symbolHeight);
-            addRectangle(symbolWidth - 4, baseY, 4, symbolHeight);
+            int thickness = 4 * moduleWidth;
+            addRectangle(0, baseY, symbolWidth, thickness);
+            addRectangle(0, baseY + symbolHeight - thickness, symbolWidth, thickness);
+            addRectangle(0, baseY, thickness, symbolHeight);
+            addRectangle(symbolWidth - thickness, baseY, thickness, symbolHeight);
         }
 
         if (humanReadableLocation != NONE && !readable.isEmpty()) {

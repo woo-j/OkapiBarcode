@@ -570,7 +570,7 @@ public class Code128 extends Symbol {
             case CCA:
             case CCB:
                 /* CC-A or CC-B 2D component */
-                switch(set[sourcelen - 1]) {
+                switch (current_set) {
                     case LATCHA: linkage_flag = 100; break;
                     case LATCHB: linkage_flag = 99; break;
                     case LATCHC: linkage_flag = 101; break;
@@ -579,7 +579,7 @@ public class Code128 extends Symbol {
                 break;
             case CCC:
                 /* CC-C 2D component */
-                switch(set[sourcelen - 1]) {
+                switch (current_set) {
                     case LATCHA: linkage_flag = 99; break;
                     case LATCHB: linkage_flag = 101; break;
                     case LATCHC: linkage_flag = 100; break;

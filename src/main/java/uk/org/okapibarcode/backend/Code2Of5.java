@@ -100,6 +100,9 @@ public class Code2Of5 extends Symbol {
     /** Ratio of wide bar width to narrow bar width. */
     private double moduleWidthRatio = 3;
 
+    /** Ratio of ITF-14 bearer bar width to narrow bar width. */
+    private double bearerBarWidthRatio = 4;
+
     /**
      * Creates a new instance, using mode {@link ToFMode#MATRIX}.
      */
@@ -151,6 +154,27 @@ public class Code2Of5 extends Symbol {
      */
     public double getModuleWidthRatio() {
         return moduleWidthRatio;
+    }
+
+    /**
+     * Sets the ratio of bearer bar width to narrow bar width. Valid values are usually
+     * between {@code 2} and {@code 4}. The default value is {@code 4}. Applies only to
+     * {@link ToFMode#ITF14 ITF-14}.
+     *
+     * @param bearerBarWidthRatio the ratio of bearer bar width to narrow bar width
+     */
+    public void setBearerBarWidthRatio(double bearerBarWidthRatio) {
+        this.bearerBarWidthRatio = bearerBarWidthRatio;
+    }
+
+    /**
+     * Returns the ratio of bearer bar width to narrow bar width. Applies only to
+     * {@link ToFMode#ITF14 ITF-14}.
+     *
+     * @return the ratio of bearer bar width to narrow bar width
+     */
+    public double getBearerBarWidthRatio() {
+        return bearerBarWidthRatio;
     }
 
     @Override
@@ -435,7 +459,7 @@ public class Code2Of5 extends Symbol {
 
         int offset = 0;
         if (mode == ToFMode.ITF14) {
-            offset = 20 * moduleWidth;
+            offset = 20 * moduleWidth; // twice the minimum 10x required by the spec
         }
 
         for (int xBlock = 0; xBlock < pattern[0].length(); xBlock++) {
@@ -454,8 +478,8 @@ public class Code2Of5 extends Symbol {
         symbolHeight = h;
 
         if (mode == ToFMode.ITF14) {
-            // Add bounding box (top, bottom, left, right)
-            int thickness = 4 * moduleWidth;
+            // add bearer bars (top, bottom, left, right)
+            double thickness = bearerBarWidthRatio * moduleWidth;
             addRectangle(0, baseY, symbolWidth, thickness);
             addRectangle(0, baseY + symbolHeight - thickness, symbolWidth, thickness);
             addRectangle(0, baseY, thickness, symbolHeight);
@@ -473,7 +497,6 @@ public class Code2Of5 extends Symbol {
         }
     }
 
-    /** {@inheritDoc} */
     @Override
     protected double getModuleWidth(int originalWidth) {
         if (originalWidth == 1) {

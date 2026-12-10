@@ -181,6 +181,7 @@ tests check exact output image pixel values, and there are small differences in 
 - Interleaved Code 2 of 5: fix check digit when data length is even
 - Micro QR Code: abbreviate terminator when possible
 - Micro QR Code: fix occasional encoding failure
+- ITF-14: add customizable bearer bar width ratio
 - Codablock F: add reader initialization support
 - Codablock F: add customizable column count
 - Codablock F: fix various encoding errors

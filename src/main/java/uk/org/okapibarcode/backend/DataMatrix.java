@@ -180,7 +180,8 @@ public class DataMatrix extends Symbol {
     /**
      * Sets the preferred symbol size according to the values in the following
      * table. Values may be ignored if the data is too big to fit in the
-     * specified symbol.
+     * specified symbol. The default value is zero, which indicates no size
+     * preference.
      *
      * <table>
      * <tbody>
@@ -206,6 +207,9 @@ public class DataMatrix extends Symbol {
      * @param size the symbol size to use (1 - 30 inclusive)
      */
     public void setPreferredSize(int size) {
+        if (size < 0 || size > 30) {
+            throw new IllegalArgumentException("Invalid Data Matrix size: " + size);
+        }
         preferredSize = size;
     }
 
@@ -390,11 +394,7 @@ public class DataMatrix extends Symbol {
         eciProcess(); // Get ECI mode
 
         int binlen = generateCodewords();
-
-        int optionsize = (preferredSize >= 1 && preferredSize <= DM_SIZES_COUNT) ?
-            INT_SYMBOL[preferredSize - 1] :
-            -1;
-
+        int optionsize = (preferredSize > 0 ? INT_SYMBOL[preferredSize - 1] : -1);
         int required = binlen + process_p;
 
         // In 99% of cases N trailing data characters can be encoded using N codewords, thanks to implicit ASCII

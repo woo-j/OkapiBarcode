@@ -182,6 +182,7 @@ tests check exact output image pixel values, and there are small differences in 
 - Micro QR Code: abbreviate terminator when possible
 - Micro QR Code: fix occasional encoding failure
 - ITF-14: add customizable bearer bar width ratio
+- ITF-14: quiet zone scales with module width
 - Codablock F: add reader initialization support
 - Codablock F: add customizable column count
 - Codablock F: fix various encoding errors

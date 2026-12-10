@@ -175,7 +175,7 @@ tests check exact output image pixel values, and there are small differences in 
 
 ### Recent Releases
 
-#### Okapi Barcode 0.5.8
+#### Okapi Barcode 0.6.0
 - Do not shift barcodes down if user requests text above symbol but there is no text
 - Remove renderer constructors which are missing the rotation parameter
 - Interleaved Code 2 of 5: fix check digit when data length is even

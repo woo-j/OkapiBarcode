@@ -20,7 +20,6 @@ import static uk.org.okapibarcode.util.Arrays.positionOf;
 import static uk.org.okapibarcode.util.Strings.binaryAppend;
 import static uk.org.okapibarcode.util.Strings.deleteLastLine;
 
-import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -503,8 +502,8 @@ public class Composite extends Symbol {
     private int ecc;
     private int cc_width;
     private int[][] pwr928 = new int[69][7];
-    private int[] codeWords = new int[900];
-    private int codeWordCount;
+    private int[] codewords = new int[900];
+    private int codewordCount;
     private int[] bitStr = new int[13];
     private int[] inputData;
     private CompositeMode cc_mode;
@@ -1652,7 +1651,7 @@ public class Composite extends Symbol {
             bitStr[i] = 0;
         }
         for (i = 0; i < 28; i++) {
-            codeWords[i] = 0;
+            codewords[i] = 0;
         }
 
         local_source = new StringBuilder(208);
@@ -1672,7 +1671,7 @@ public class Composite extends Symbol {
         }
 
         init928();
-        /* encode codeWords from bitStr */
+        /* encode codewords from bitStr */
         cwCnt = encode928(binary_string.length());
 
         switch (cc_width) {
@@ -1753,7 +1752,7 @@ public class Composite extends Symbol {
         total = 0;
         info("Composite Codewords: ");
         for (i = 0; i < cwCnt; i++) {
-            total = (codeWords[i] + rsCodeWords[k - 1]) % 929;
+            total = (codewords[i] + rsCodeWords[k - 1]) % 929;
             for (j = k - 1; j >= 0; j--) {
                 if (j == 0) {
                     rsCodeWords[j] = (929 - (total * CCA_COEFFS[offset + j]) % 929) % 929;
@@ -1761,7 +1760,7 @@ public class Composite extends Symbol {
                     rsCodeWords[j] = (rsCodeWords[j - 1] + 929 - (total * CCA_COEFFS[offset + j]) % 929) % 929;
                 }
             }
-            infoSpace(codeWords[i]);
+            infoSpace(codewords[i]);
         }
         infoLine();
 
@@ -1772,7 +1771,7 @@ public class Composite extends Symbol {
         }
 
         for (i = k - 1; i >= 0; i--) {
-            codeWords[cwCnt] = rsCodeWords[i];
+            codewords[cwCnt] = rsCodeWords[i];
             cwCnt++;
         }
 
@@ -1799,7 +1798,7 @@ public class Composite extends Symbol {
                 dummy[j] = 0;
             }
             for (j = 0; j < cc_width; j++) {
-                dummy[j + 1] = codeWords[i * cc_width + j];
+                dummy[j + 1] = codewords[i * cc_width + j];
             }
             /* Copy the data into codebarre */
             if (cc_width != 3) {
@@ -1900,26 +1899,26 @@ public class Composite extends Symbol {
         }
     }
 
-    /* converts bit string to base 928 values, codeWords[0] is highest order */
+    /* converts bit string to base 928 values, codewords[0] is highest order */
     private int encode928(int bitLng) {
         int i, j, b, bitCnt, cwNdx, cwCnt, cwLng;
         for (cwNdx = cwLng = b = 0; b < bitLng; b += 69, cwNdx += 7) {
             bitCnt = Math.min(bitLng - b, 69);
             cwLng += cwCnt = bitCnt / 10 + 1;
             for (i = 0; i < cwCnt; i++) {
-                codeWords[cwNdx + i] = 0; /* init 0 */
+                codewords[cwNdx + i] = 0; /* init 0 */
             }
             for (i = 0; i < bitCnt; i++) {
                 if (getBit(b + bitCnt - i - 1)) {
                     for (j = 0; j < cwCnt; j++) {
-                        codeWords[cwNdx + j] += pwr928[i][j + 7 - cwCnt];
+                        codewords[cwNdx + j] += pwr928[i][j + 7 - cwCnt];
                     }
                 }
             }
             for (i = cwCnt - 1; i > 0; i--) {
                 /* add "carries" */
-                codeWords[cwNdx + i - 1] += codeWords[cwNdx + i] / 928;
-                codeWords[cwNdx + i] %= 928;
+                codewords[cwNdx + i - 1] += codewords[cwNdx + i] / 928;
+                codewords[cwNdx + i] %= 928;
             }
         }
         return (cwLng);
@@ -1960,13 +1959,12 @@ public class Composite extends Symbol {
             }
         }
 
-        codeWordCount = 0;
+        codewordCount = 0;
 
         /* "the CC-B component shall have codeword 920 in the first symbol character position" (section 9a) */
-        codeWords[codeWordCount] = 920;
-        codeWordCount++;
+        codewords[codewordCount++] = 920;
 
-        byteprocess(0, length);
+        codewordCount = Pdf417.processBytes(codewords, codewordCount, inputData, 0, length, false);
 
         /* Now figure out which variant of the symbol to use and load values accordingly */
 
@@ -1974,87 +1972,87 @@ public class Composite extends Symbol {
 
         if (cc_width == 2) {
             variant = 13;
-            if (codeWordCount <= 33) {
+            if (codewordCount <= 33) {
                 variant = 12;
             }
-            if (codeWordCount <= 29) {
+            if (codewordCount <= 29) {
                 variant = 11;
             }
-            if (codeWordCount <= 24) {
+            if (codewordCount <= 24) {
                 variant = 10;
             }
-            if (codeWordCount <= 19) {
+            if (codewordCount <= 19) {
                 variant = 9;
             }
-            if (codeWordCount <= 13) {
+            if (codewordCount <= 13) {
                 variant = 8;
             }
-            if (codeWordCount <= 8) {
+            if (codewordCount <= 8) {
                 variant = 7;
             }
         }
 
         if (cc_width == 3) {
             variant = 23;
-            if (codeWordCount <= 70) {
+            if (codewordCount <= 70) {
                 variant = 22;
             }
-            if (codeWordCount <= 58) {
+            if (codewordCount <= 58) {
                 variant = 21;
             }
-            if (codeWordCount <= 46) {
+            if (codewordCount <= 46) {
                 variant = 20;
             }
-            if (codeWordCount <= 34) {
+            if (codewordCount <= 34) {
                 variant = 19;
             }
-            if (codeWordCount <= 24) {
+            if (codewordCount <= 24) {
                 variant = 18;
             }
-            if (codeWordCount <= 18) {
+            if (codewordCount <= 18) {
                 variant = 17;
             }
-            if (codeWordCount <= 14) {
+            if (codewordCount <= 14) {
                 variant = 16;
             }
-            if (codeWordCount <= 10) {
+            if (codewordCount <= 10) {
                 variant = 15;
             }
-            if (codeWordCount <= 6) {
+            if (codewordCount <= 6) {
                 variant = 14;
             }
         }
 
         if (cc_width == 4) {
             variant = 34;
-            if (codeWordCount <= 108) {
+            if (codewordCount <= 108) {
                 variant = 33;
             }
-            if (codeWordCount <= 90) {
+            if (codewordCount <= 90) {
                 variant = 32;
             }
-            if (codeWordCount <= 72) {
+            if (codewordCount <= 72) {
                 variant = 31;
             }
-            if (codeWordCount <= 54) {
+            if (codewordCount <= 54) {
                 variant = 30;
             }
-            if (codeWordCount <= 39) {
+            if (codewordCount <= 39) {
                 variant = 29;
             }
-            if (codeWordCount <= 30) {
+            if (codewordCount <= 30) {
                 variant = 28;
             }
-            if (codeWordCount <= 24) {
+            if (codewordCount <= 24) {
                 variant = 27;
             }
-            if (codeWordCount <= 18) {
+            if (codewordCount <= 18) {
                 variant = 26;
             }
-            if (codeWordCount <= 12) {
+            if (codewordCount <= 12) {
                 variant = 25;
             }
-            if (codeWordCount <= 8) {
+            if (codewordCount <= 8) {
                 variant = 24;
             }
         }
@@ -2065,25 +2063,24 @@ public class Composite extends Symbol {
         rows = MICRO_VARIANTS[variant + 34]; /* rows */
         k = MICRO_VARIANTS[variant + 68]; /* number of EC CWs */
         longueur = (option_2 * rows) - k; /* number of non-EC CWs */
-        i = longueur - codeWordCount; /* amount of padding required */
+        i = longueur - codewordCount; /* amount of padding required */
         offset = MICRO_VARIANTS[variant + 102]; /* coefficient offset */
 
         /* We add the padding */
         while (i > 0) {
-            codeWords[codeWordCount] = 900;
-            codeWordCount++;
+            codewords[codewordCount++] = 900;
             i--;
         }
 
         /* Reed-Solomon error correction */
-        longueur = codeWordCount;
+        longueur = codewordCount;
         for (loop = 0; loop < 50; loop++) {
             mccorrection[loop] = 0;
         }
         total = 0;
         info("Composite Codewords: ");
         for (i = 0; i < longueur; i++) {
-            total = (codeWords[i] + mccorrection[k - 1]) % 929;
+            total = (codewords[i] + mccorrection[k - 1]) % 929;
             for (j = k - 1; j >= 0; j--) {
                 if (j == 0) {
                     mccorrection[j] = (929 - (total * MICROCOEFFS[offset + j]) % 929) % 929;
@@ -2091,7 +2088,7 @@ public class Composite extends Symbol {
                     mccorrection[j] = (mccorrection[j - 1] + 929 - (total * MICROCOEFFS[offset + j]) % 929) % 929;
                 }
             }
-            infoSpace(codeWords[i]);
+            infoSpace(codewords[i]);
         }
         infoLine();
 
@@ -2102,8 +2099,7 @@ public class Composite extends Symbol {
         }
         /* we add these codes to the string */
         for (i = k - 1; i >= 0; i--) {
-            codeWords[codeWordCount] = mccorrection[i];
-            codeWordCount++;
+            codewords[codewordCount++] = mccorrection[i];
         }
 
         /* Now get the RAP (Row Address Pattern) start values */
@@ -2131,7 +2127,7 @@ public class Composite extends Symbol {
                 dummy[j] = 0;
             }
             for (j = 0; j < option_2; j++) {
-                dummy[j + 1] = codeWords[i * option_2 + j];
+                dummy[j + 1] = codewords[i * option_2 + j];
             }
             /* Copy the data into codebarre */
             codebarre.append(RAPLR[LeftRAP]);
@@ -2233,15 +2229,12 @@ public class Composite extends Symbol {
             }
         }
 
-        codeWordCount = 0;
-        codeWords[codeWordCount] = 0; /* space for length descriptor */
-        codeWordCount++;
-        codeWords[codeWordCount] = 920; /* CC-C identifier */
-        codeWordCount++;
+        codewordCount = 0;
+        codewords[codewordCount++] = 0; /* space for length descriptor */
+        codewords[codewordCount++] = 920; /* CC-C identifier */
 
-        byteprocess(0, length);
-
-        codeWords[0] = codeWordCount;
+        codewordCount = Pdf417.processBytes(codewords, codewordCount, inputData, 0, length, false);
+        codewords[0] = codewordCount;
 
         /* 796 - we now take care of the Reed Solomon codes */
         switch (ecc) {
@@ -2276,24 +2269,24 @@ public class Composite extends Symbol {
 
         info("Composite Codewords: ");
         int k = 1 << (ecc + 1); // error correction codeword count
-        for (int i = 0; i < codeWordCount; i++) {
-            total = (codeWords[i] + mccorrection[k - 1]) % 929;
+        for (int i = 0; i < codewordCount; i++) {
+            total = (codewords[i] + mccorrection[k - 1]) % 929;
             for (j = k - 1; j > 0; j--) {
                 mccorrection[j] = (mccorrection[j - 1] + 929 - (total * COEFRS[offset + j]) % 929) % 929;
             }
             mccorrection[0] = (929 - (total * COEFRS[offset]) % 929) % 929;
-            infoSpace(codeWords[i]);
+            infoSpace(codewords[i]);
         }
         infoLine();
 
         /* we add these codes to the string */
         for (int i = k - 1; i >= 0; i--) {
-            codeWords[codeWordCount++] = mccorrection[i] != 0 ? 929 - mccorrection[i] : 0;
+            codewords[codewordCount++] = mccorrection[i] != 0 ? 929 - mccorrection[i] : 0;
         }
 
         /* 818 - The CW string is finished */
         int columns = cc_width;
-        int rows = codeWordCount / cc_width;
+        int rows = codewordCount / cc_width;
         c1 = (rows - 1) / 3;
         c2 = (ecc * 3) + (rows - 1) % 3;
         c3 = columns - 1;
@@ -2306,7 +2299,7 @@ public class Composite extends Symbol {
         /* we now encode each row */
         for (int i = 0; i < rows; i++) {
             for (j = 0; j < columns; j++) {
-                dummy[j + 1] = codeWords[i * columns + j];
+                dummy[j + 1] = codewords[i * columns + j];
             }
             int kk = (i / 3) * 30;
             switch (i % 3) {
@@ -2339,47 +2332,6 @@ public class Composite extends Symbol {
             }
             pattern[i] = bin2pat(bin);
             rowHeight[i] = 3;
-        }
-    }
-
-    private void byteprocess(int start, int length) {
-
-        int len = 0;
-        int chunkLen = 0;
-        BigInteger mantisa;
-        BigInteger total;
-        BigInteger word;
-
-        // select the switch for multiple of 6 bytes
-        if ((binary_string.length() % 6) == 0) {
-            codeWords[codeWordCount++] = 924;
-        } else {
-            codeWords[codeWordCount++] = 901;
-        }
-
-        while (len < length) {
-            chunkLen = length - len;
-            if (6 <= chunkLen) { // convert groups of 6 bytes -> 5 codewords
-                chunkLen = 6;
-                len += chunkLen;
-                total = BigInteger.valueOf(0);
-                while ((chunkLen--) != 0) {
-                    mantisa = BigInteger.valueOf(inputData[start++]);
-                    total = total.or(mantisa.shiftLeft(chunkLen * 8));
-                }
-                chunkLen = 5;
-                while ((chunkLen--) != 0) {
-                    word = total.mod(BigInteger.valueOf(900));
-                    codeWords[codeWordCount + chunkLen] = word.intValue();
-                    total = total.divide(BigInteger.valueOf(900));
-                }
-                codeWordCount += 5;
-            } else { // leftover group of less than 6 bytes
-                len += chunkLen;
-                while ((chunkLen--) != 0) {
-                    codeWords[codeWordCount++] = inputData[start++];
-                }
-            }
         }
     }
 }

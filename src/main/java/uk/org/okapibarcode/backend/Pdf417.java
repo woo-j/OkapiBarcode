@@ -510,8 +510,8 @@ public class Pdf417 extends Symbol {
 
     // internal state calculated during encoding
 
-    private int[] codeWords = new int[2700];
-    private int codeWordCount;
+    private int[] codewords = new int[2700];
+    private int codewordCount;
 
     /**
      * Creates a new instance, using mode {@link Mode#NORMAL}.
@@ -869,14 +869,13 @@ public class Pdf417 extends Symbol {
         List< Block > blocks = createBlocks(inputData, forceByteCompaction);
 
         /* now compress the data */
-        codeWordCount = 0;
+        codewordCount = 0;
 
         if (readerInit) {
-            codeWords[codeWordCount] = 921; /* Reader Initialisation */
-            codeWordCount++;
+            codewords[codewordCount++] = 921; /* Reader Initialisation */
         }
 
-        processEci(eciMode);
+        codewordCount = processEci(codewords, codewordCount, eciMode);
 
         int blockCount = 0;
         for (int i = 0; i < blocks.size(); i++) {
@@ -885,16 +884,17 @@ public class Pdf417 extends Symbol {
                 case TEX:
                     /* text mode */
                     boolean firstBlock = (i == 0);
-                    processText(inputData, blockCount, block.length, firstBlock);
+                    codewordCount = processText(codewords, codewordCount, inputData, blockCount, block.length, firstBlock);
                     break;
                 case BYT:
                     /* octet stream mode */
                     EncodingMode lastMode = (i == 0 ? EncodingMode.TEX : blocks.get(i - 1).mode);
-                    processBytes(inputData, blockCount, block.length, lastMode);
+                    boolean shiftAllowed = (lastMode == EncodingMode.TEX);
+                    codewordCount = processBytes(codewords, codewordCount, inputData, blockCount, block.length, shiftAllowed);
                     break;
                 case NUM:
                     /* numeric mode */
-                    processNumbers(inputData, blockCount, block.length, false);
+                    codewordCount = processNumbers(codewords, codewordCount, inputData, blockCount, block.length, false);
                     break;
                 default:
                     throw new OkapiInternalException("Unknown block type: " + block.mode);
@@ -902,7 +902,7 @@ public class Pdf417 extends Symbol {
             blockCount += block.length;
         }
 
-        int dataCount = codeWordCount;
+        int dataCount = codewordCount;
         int macroCount = addMacroCodewords();
 
         /* Now take care of the number of CWs per row */
@@ -911,11 +911,11 @@ public class Pdf417 extends Symbol {
         // recommendations in the specification (Table E.1)
         selectedECCLevel = preferredEccLevel;
         if (selectedECCLevel < 0) {
-            if (codeWordCount <= 40) {
+            if (codewordCount <= 40) {
                 selectedECCLevel = 2;
-            } else if (codeWordCount <= 160) {
+            } else if (codewordCount <= 160) {
                 selectedECCLevel = 3;
-            } else if (codeWordCount <= 320) {
+            } else if (codewordCount <= 320) {
                 selectedECCLevel = 4;
             } else {
                 selectedECCLevel = 5;
@@ -954,23 +954,23 @@ public class Pdf417 extends Symbol {
         validateColumns(1, 30);
 
         /* add the padding (before the Macro PDF417 control block, if it exists) */
-        int padCount = (columns * rows) - codeWordCount - k - 1;
-        int macroStart = codeWordCount - macroCount;
-        System.arraycopy(codeWords, macroStart, codeWords, macroStart + padCount, macroCount);
-        Arrays.fill(codeWords, macroStart, macroStart + padCount, 900);
-        codeWordCount += padCount;
+        int padCount = (columns * rows) - codewordCount - k - 1;
+        int macroStart = codewordCount - macroCount;
+        System.arraycopy(codewords, macroStart, codewords, macroStart + padCount, macroCount);
+        Arrays.fill(codewords, macroStart, macroStart + padCount, 900);
+        codewordCount += padCount;
 
         /* add the length descriptor */
-        for (int i = codeWordCount; i > 0; i--) {
-            codeWords[i] = codeWords[i - 1];
+        for (int i = codewordCount; i > 0; i--) {
+            codewords[i] = codewords[i - 1];
         }
-        codeWordCount++;
-        codeWords[0] = codeWordCount;
+        codewordCount++;
+        codewords[0] = codewordCount;
 
         /* add codeword info to debug output */
         info("Codewords: ");
-        for (int i = 0; i < codeWordCount; i++) {
-            infoSpace(codeWords[i]);
+        for (int i = 0; i < codewordCount; i++) {
+            infoSpace(codewords[i]);
         }
         infoLine();
         infoLine("Length Descriptor Codewords: 1");
@@ -1011,8 +1011,8 @@ public class Pdf417 extends Symbol {
                 break;
         }
 
-        for (int i = 0; i < codeWordCount; i++) {
-            total = (codeWords[i] + mccorrection[k - 1]) % 929;
+        for (int i = 0; i < codewordCount; i++) {
+            total = (codewords[i] + mccorrection[k - 1]) % 929;
             for (j = k - 1; j > 0; j--) {
                 mccorrection[j] = (mccorrection[j - 1] + 929 - (total * COEFRS[offset + j]) % 929) % 929;
             }
@@ -1021,14 +1021,14 @@ public class Pdf417 extends Symbol {
 
         /* we add these codes to the string */
         for (int i = k - 1; i >= 0; i--) {
-            codeWords[codeWordCount++] = mccorrection[i] != 0 ? 929 - mccorrection[i] : 0;
+            codewords[codewordCount++] = mccorrection[i] != 0 ? 929 - mccorrection[i] : 0;
         }
 
         /* make sure total codeword count isn't too high */
-        checkCodewordCount(codeWordCount);
+        checkCodewordCount(codewordCount);
 
         assert 1 + dataCount + padCount + macroCount + k == columns * rows;
-        assert codeWordCount == columns * rows;
+        assert codewordCount == columns * rows;
 
         /* 818 - The CW string is finished */
         c1 = (rows - 1) / 3;
@@ -1044,7 +1044,7 @@ public class Pdf417 extends Symbol {
         /* we now encode each row */
         for (int i = 0; i < rows; i++) {
             for (j = 0; j < columns; j++) {
-                dummy[j + 1] = codeWords[i * columns + j];
+                dummy[j + 1] = codewords[i * columns + j];
             }
             int kk = (i / 3) * 30;
             switch (i % 3) {
@@ -1100,13 +1100,12 @@ public class Pdf417 extends Symbol {
         List< Block > blocks = createBlocks(inputData, forceByteCompaction);
 
         /* 541 - now compress the data */
-        codeWordCount = 0;
+        codewordCount = 0;
         if (readerInit) {
-            codeWords[codeWordCount] = 921; /* Reader Initialisation */
-            codeWordCount++;
+            codewords[codewordCount++] = 921; /* Reader Initialisation */
         }
 
-        processEci(eciMode);
+        codewordCount = processEci(codewords, codewordCount, eciMode);
 
         int blockCount = 0;
         for (int i = 0; i < blocks.size(); i++) {
@@ -1114,16 +1113,17 @@ public class Pdf417 extends Symbol {
             switch (block.mode) {
                 case TEX:
                     /* text mode */
-                    processText(inputData, blockCount, block.length, false); // TODO: this shouldn't always be false?
+                    codewordCount = processText(codewords, codewordCount, inputData, blockCount, block.length, false); // TODO: this shouldn't always be false?
                     break;
                 case BYT:
                     /* octet stream mode */
                     EncodingMode lastMode = (i == 0 ? EncodingMode.TEX : blocks.get(i - 1).mode);
-                    processBytes(inputData, blockCount, block.length, lastMode);
+                    boolean shiftAllowed = (lastMode == EncodingMode.TEX);
+                    codewordCount = processBytes(codewords, codewordCount, inputData, blockCount, block.length, shiftAllowed);
                     break;
                 case NUM:
                     /* numeric mode */
-                    processNumbers(inputData, blockCount, block.length, false);
+                    codewordCount = processNumbers(codewords, codewordCount, inputData, blockCount, block.length, false);
                     break;
                 default:
                     throw new OkapiInternalException("Unknown block type: " + block.mode);
@@ -1131,7 +1131,7 @@ public class Pdf417 extends Symbol {
             blockCount += block.length;
         }
 
-        int dataCount = codeWordCount;
+        int dataCount = codewordCount;
         int macroCount = addMacroCodewords();
 
         /* This is where it all changes! */
@@ -1141,7 +1141,7 @@ public class Pdf417 extends Symbol {
 
         /* Now figure out which variant of the symbol to use and load values accordingly */
 
-        int variant = getMicroPdf417Variant(codeWordCount, columns, rows);
+        int variant = getMicroPdf417Variant(codewordCount, columns, rows);
 
         /* Now we have the variant we can load the data */
 
@@ -1150,19 +1150,19 @@ public class Pdf417 extends Symbol {
         rows = MICRO_VARIANTS[variant + 34]; /* rows */
         k = MICRO_VARIANTS[variant + 68]; /* number of EC CWs */
         longueur = (columns * rows) - k; /* number of non-EC CWs */
-        int padCount = longueur - codeWordCount; /* amount of padding required */
+        int padCount = longueur - codewordCount; /* amount of padding required */
         offset = MICRO_VARIANTS[variant + 102]; /* coefficient offset */
 
         /* add the padding (before the Macro PDF417 control block, if it exists) */
-        int macroStart = codeWordCount - macroCount;
-        System.arraycopy(codeWords, macroStart, codeWords, macroStart + padCount, macroCount);
-        Arrays.fill(codeWords, macroStart, macroStart + padCount, 900);
-        codeWordCount += padCount;
+        int macroStart = codewordCount - macroCount;
+        System.arraycopy(codewords, macroStart, codewords, macroStart + padCount, macroCount);
+        Arrays.fill(codewords, macroStart, macroStart + padCount, 900);
+        codewordCount += padCount;
 
         /* add codeword info to debug output */
         info("Codewords: ");
-        for (int i = 0; i < codeWordCount; i++) {
-            infoSpace(codeWords[i]);
+        for (int i = 0; i < codewordCount; i++) {
+            infoSpace(codewords[i]);
         }
         infoLine();
         infoLine("Data Codewords: ", dataCount);
@@ -1172,13 +1172,13 @@ public class Pdf417 extends Symbol {
         infoLine("Total Codewords: ", columns * rows);
 
         /* Reed-Solomon error correction */
-        longueur = codeWordCount;
+        longueur = codewordCount;
         for (loop = 0; loop < 50; loop++) {
             mccorrection[loop] = 0;
         }
 
         for (int i = 0; i < longueur; i++) {
-            total = (codeWords[i] + mccorrection[k - 1]) % 929;
+            total = (codewords[i] + mccorrection[k - 1]) % 929;
             for (j = k - 1; j >= 0; j--) {
                 if (j == 0) {
                     mccorrection[j] = (929 - (total * MICRO_COEFFS[offset + j]) % 929) % 929;
@@ -1195,12 +1195,11 @@ public class Pdf417 extends Symbol {
         }
         /* we add these codes to the string */
         for (int i = k - 1; i >= 0; i--) {
-            codeWords[codeWordCount] = mccorrection[i];
-            codeWordCount++;
+            codewords[codewordCount++] = mccorrection[i];
         }
 
         assert dataCount + padCount + macroCount + k == columns * rows;
-        assert codeWordCount == columns * rows;
+        assert codewordCount == columns * rows;
 
         /* Now get the RAP (Row Address Pattern) start values */
         LeftRAPStart = RAP_TABLE[variant];
@@ -1229,7 +1228,7 @@ public class Pdf417 extends Symbol {
                 dummy[j] = 0;
             }
             for (j = 0; j < columns; j++) {
-                dummy[j + 1] = codeWords[i * columns + j];
+                dummy[j + 1] = codewords[i * columns + j];
             }
 
             /* Copy the data into codebarre */
@@ -1346,7 +1345,7 @@ public class Pdf417 extends Symbol {
     }
 
     /** Determine the MicroPdf417 variant to use, based on the amount of data and any user-provided size preferences. */
-    private static int getMicroPdf417Variant(int codeWordCount, Integer columns, Integer rows) {
+    private static int getMicroPdf417Variant(int codewordCount, Integer columns, Integer rows) {
 
         boolean sizeMatched = false;
         for (int i = 0; i < 34; i++) {
@@ -1356,7 +1355,7 @@ public class Pdf417 extends Symbol {
             if ((columns == null || columns == columnsForThisVariant) && (rows == null || rows == rowsForThisVariant)) {
                 sizeMatched = true;
                 int maxCodewordCount = MICRO_AUTOSIZE[i];
-                if (codeWordCount <= maxCodewordCount) {
+                if (codewordCount <= maxCodewordCount) {
                     return variant;
                 }
             }
@@ -1495,28 +1494,29 @@ public class Pdf417 extends Symbol {
         }
     }
 
-    private void processEci(int eci) {
+    private static int processEci(int[] codewords, int codewordCount, int eci) {
         if (eci == 3) {
-            return; // default, no need to specify
+            return codewordCount; // default, no need to specify
         }
         /* Encoding ECI assignment number, from ISO/IEC 15438 Table 8 */
         if (eci <= 899) {
-            checkCodewordCount(codeWordCount + 2);
-            codeWords[codeWordCount++] = 927;
-            codeWords[codeWordCount++] = eci;
+            checkCodewordCount(codewordCount + 2);
+            codewords[codewordCount++] = 927;
+            codewords[codewordCount++] = eci;
         } else if (eci >= 900 && eci <= 810899) {
-            checkCodewordCount(codeWordCount + 3);
-            codeWords[codeWordCount++] = 926;
-            codeWords[codeWordCount++] = (eci / 900) - 1;
-            codeWords[codeWordCount++] = eci % 900;
+            checkCodewordCount(codewordCount + 3);
+            codewords[codewordCount++] = 926;
+            codewords[codewordCount++] = (eci / 900) - 1;
+            codewords[codewordCount++] = eci % 900;
         } else if (eci >= 810900 && eci <= 811799) {
-            checkCodewordCount(codeWordCount + 2);
-            codeWords[codeWordCount++] = 925;
-            codeWords[codeWordCount++] = eci - 810900;
+            checkCodewordCount(codewordCount + 2);
+            codewords[codewordCount++] = 925;
+            codewords[codewordCount++] = eci - 810900;
         }
+        return codewordCount;
     }
 
-    private void processText(int[] data, int start, int length, boolean skipLatch) {
+    private static int processText(int[] codewords, int codewordCount, int[] data, int start, int length, boolean skipLatch) {
         int j, blockIndext, curtable;
         int codeascii;
         int wnet = 0;
@@ -1705,23 +1705,23 @@ public class Pdf417 extends Symbol {
 
         /* Now translate the string chainet into codewords */
 
-        checkCodewordCount(codeWordCount + (skipLatch ? 0 : 1) + (wnet / 2));
+        checkCodewordCount(codewordCount + (skipLatch ? 0 : 1) + (wnet / 2));
 
         if (!skipLatch) {
             // text compaction mode is the default mode for PDF417,
             // so no need for an explicit latch if this is the first block
-            codeWords[codeWordCount] = 900;
-            codeWordCount++;
+            codewords[codewordCount++] = 900;
         }
 
         for (j = 0; j < wnet; j += 2) {
             int cw_number = (30 * chainet[j]) + chainet[j + 1];
-            codeWords[codeWordCount] = cw_number;
-            codeWordCount++;
+            codewords[codewordCount++] = cw_number;
         }
+
+        return codewordCount;
     }
 
-    private void processBytes(int[] data, int start, int length, EncodingMode lastMode) {
+    static int processBytes(int[] codewords, int codewordCount, int[] data, int start, int length, boolean shiftAllowed) {
         int len = 0;
         int chunkLen = 0;
         BigInteger mantisa;
@@ -1731,22 +1731,22 @@ public class Pdf417 extends Symbol {
         mantisa = new BigInteger("0");
         total = new BigInteger("0");
 
-        checkCodewordCount(codeWordCount + 1 + (5 * length / 6) + (length % 6));
+        checkCodewordCount(codewordCount + 1 + (5 * length / 6) + (length % 6));
 
-        if (length == 1 && lastMode == EncodingMode.TEX) {
-            codeWords[codeWordCount++] = 913;
-            codeWords[codeWordCount++] = data[start];
+        if (length == 1 && shiftAllowed) {
+            codewords[codewordCount++] = 913;
+            codewords[codewordCount++] = data[start];
         } else {
             /* select the switch for multiple of 6 bytes */
             if (length % 6 == 0) {
-                codeWords[codeWordCount++] = 924;
+                codewords[codewordCount++] = 924;
             } else {
-                codeWords[codeWordCount++] = 901;
+                codewords[codewordCount++] = 901;
             }
 
             while (len < length) {
                 chunkLen = length - len;
-                if (6 <= chunkLen) /* Take groups of 6 */{
+                if (6 <= chunkLen) /* Take groups of 6 */ {
                     chunkLen = 6;
                     len += chunkLen;
                     total = BigInteger.valueOf(0);
@@ -1759,23 +1759,24 @@ public class Pdf417 extends Symbol {
                     chunkLen = 5;
 
                     while ((chunkLen--) != 0) {
-
                         word = total.mod(BigInteger.valueOf(900));
-                        codeWords[codeWordCount + chunkLen] = word.intValue();
+                        codewords[codewordCount + chunkLen] = word.intValue();
                         total = total.divide(BigInteger.valueOf(900));
                     }
-                    codeWordCount += 5;
-                } else /* If it remain a group of less than 6 bytes */{
+                    codewordCount += 5;
+                } else /* If it remain a group of less than 6 bytes */ {
                     len += chunkLen;
                     while ((chunkLen--) != 0) {
-                        codeWords[codeWordCount++] = data[start++];
+                        codewords[codewordCount++] = data[start++];
                     }
                 }
             }
         }
+
+        return codewordCount;
     }
 
-    private void processNumbers(int[] data, int start, int length, boolean skipLatch) {
+    private static int processNumbers(int[] codewords, int codewordCount, int[] data, int start, int length, boolean skipLatch) {
 
         BigInteger tVal, dVal;
         int[] d = new int[16];
@@ -1797,20 +1798,22 @@ public class Pdf417 extends Symbol {
             cw_count++;
         } while (tVal.compareTo(BigInteger.ZERO) == 1);
 
-        checkCodewordCount(codeWordCount + (skipLatch ? 0 : 1) + cw_count);
+        checkCodewordCount(codewordCount + (skipLatch ? 0 : 1) + cw_count);
 
         if (!skipLatch) {
             // we don't need to latch to numeric mode in some cases, e.g.
             // during numeric compaction of the Macro PDF417 segment index
-            codeWords[codeWordCount++] = 902;
+            codewords[codewordCount++] = 902;
         }
 
         for (int i = cw_count - 1; i >= 0; i--) {
-            codeWords[codeWordCount++] = d[i];
+            codewords[codewordCount++] = d[i];
         }
+
+        return codewordCount;
     }
 
-    private void processFiveDigits(int i) {
+    private static int processFiveDigits(int[] codewords, int codewordCount, int i) {
         assert i >= 0;
         assert i <= 99_999;
         int[] data = new int[5];
@@ -1818,7 +1821,7 @@ public class Pdf417 extends Symbol {
             data[x] = '0' + (i % 10);
             i /= 10;
         }
-        processNumbers(data, 0, data.length, true);
+        return processNumbers(codewords, codewordCount, data, 0, data.length, true);
     }
 
     /** Adds the Macro PDF417 control block codewords (if any). */
@@ -1830,52 +1833,52 @@ public class Pdf417 extends Symbol {
             return 0;
         }
 
-        int macroStart = codeWordCount;
+        int macroStart = codewordCount;
 
         // add the Macro marker codeword
-        checkCodewordCount(codeWordCount + 1);
-        codeWords[codeWordCount++] = 928;
+        checkCodewordCount(codewordCount + 1);
+        codewords[codewordCount++] = 928;
 
         // add the segment index, padded with leading zeros to five digits
         // use numeric compaction, but no latch
         int segmentIndex = structuredAppendPosition - 1;
-        processFiveDigits(segmentIndex);
+        codewordCount = processFiveDigits(codewords, codewordCount, segmentIndex);
 
         // add the file ID (base 900, which is easy since we limit
         // file ID values to triples in the range 0 to 899)
-        checkCodewordCount(codeWordCount + (structuredAppendFileId.length() / 3));
+        checkCodewordCount(codewordCount + (structuredAppendFileId.length() / 3));
         for (int i = 0; i < structuredAppendFileId.length(); i += 3) {
             int number = Integer.parseInt(structuredAppendFileId.substring(i, i + 3));
-            codeWords[codeWordCount++] = number;
+            codewords[codewordCount++] = number;
         }
 
         // optional fields: add the file name, if specified
         if (structuredAppendFileName != null && !structuredAppendFileName.isEmpty()) {
-            checkCodewordCount(codeWordCount + 2);
-            codeWords[codeWordCount++] = 923;
-            codeWords[codeWordCount++] = 000;
+            checkCodewordCount(codewordCount + 2);
+            codewords[codewordCount++] = 923;
+            codewords[codewordCount++] = 000;
             EciMode eci = EciMode.chooseFor(structuredAppendFileName, 3, 26);
             int[] data2 = toBytes(structuredAppendFileName, eci.charset);
-            processEci(eci.mode);
-            processText(data2, 0, data2.length, true);
+            codewordCount = processEci(codewords, codewordCount, eci.mode);
+            codewordCount = processText(codewords, codewordCount, data2, 0, data2.length, true);
         }
 
         // optional fields: add segment count, if requested
         if (structuredAppendIncludeSegmentCount) {
-            checkCodewordCount(codeWordCount + 2);
-            codeWords[codeWordCount++] = 923;
-            codeWords[codeWordCount++] = 001;
-            processFiveDigits(structuredAppendTotal);
+            checkCodewordCount(codewordCount + 2);
+            codewords[codewordCount++] = 923;
+            codewords[codewordCount++] = 001;
+            codewordCount = processFiveDigits(codewords, codewordCount, structuredAppendTotal);
         }
 
         // add the terminator to the last symbol of the series
         boolean last = (structuredAppendPosition == structuredAppendTotal);
         if (last) {
-            checkCodewordCount(codeWordCount + 1);
-            codeWords[codeWordCount++] = 922;
+            checkCodewordCount(codewordCount + 1);
+            codewords[codewordCount++] = 922;
         }
 
-        return codeWordCount - macroStart;
+        return codewordCount - macroStart;
     }
 
     private static class Block {

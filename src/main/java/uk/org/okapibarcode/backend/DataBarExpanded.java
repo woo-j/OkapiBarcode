@@ -978,8 +978,8 @@ public class DataBarExpanded extends Symbol {
 
         int block_count, i, j, k;
         EncodeMode current, next, last;
-        int[] blockLength = new int[200];
-        EncodeMode[] blockType = new EncodeMode[200];
+        int[] blockLength = new int[generalFieldType.length + 1];
+        EncodeMode[] blockType = new EncodeMode[generalFieldType.length + 1];
 
         block_count = 0;
 

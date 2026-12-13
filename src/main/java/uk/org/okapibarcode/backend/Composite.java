@@ -962,7 +962,9 @@ public class Composite extends Symbol {
     }
 
     private boolean calculateSymbolSize() {
+
         int binary_length = binary_string.length();
+
         if (cc_mode == CompositeMode.CC_A) {
             /* CC-A 2D component - calculate remaining space */
             switch (cc_width) {
@@ -1152,32 +1154,39 @@ public class Composite extends Symbol {
 
             codewords_used = (byte_length / 6) * 5;
             codewords_used += byte_length % 6;
+            codewords_used += 3; // codeword count + linkage flag + byte latch
 
+            /* recommendations from PDF417 spec Annex E Table E.1 */
+            /* but restricted by the CC-C 900 codeword maximum  */
             if (codewords_used <= 40) {
                 ecc = 2;
             } else if (codewords_used <= 160) {
                 ecc = 3;
             } else if (codewords_used <= 320) {
                 ecc = 4;
-            } else if (codewords_used <= 640) {
+            } else if (codewords_used <= 836) { // 900 - 64
                 ecc = 5;
+            } else if (codewords_used <= 868) { // 900 - 32
+                ecc = 4; // not recommended, but needed to reach advertised max data capacity
             } else {
-                ecc = 3;
+                return false;
             }
 
             ecc_codewords = 1 << (ecc + 1);
             codewords_used += ecc_codewords;
-            codewords_used += 3;
             assert codewords_used <= 900;
 
             if (linearWidth == 0) {
                 /* Linear component not yet calculated */
                 cc_width = (int)(0.5 + Math.sqrt((codewords_used) / 3.0));
             } else {
-                cc_width = (linearWidth - 53) / 17;
+                cc_width = (linearWidth - 52) / 17;
+                cc_width = Math.max(cc_width, 1);
+                cc_width = Math.min(cc_width, 30);
             }
 
             rows = (int) Math.ceil(codewords_used / (double) cc_width);
+            rows = Math.max(rows, 3);
 
             /* stop the symbol from becoming too high */
             while (rows > 30 && cc_width < 30) {
@@ -1185,14 +1194,15 @@ public class Composite extends Symbol {
                 rows = (int) Math.ceil(codewords_used / (double) cc_width);
             }
 
-            /* stop the symbol from becoming too wide (section 10) */
-            while (cc_width > 3 * rows && cc_width > 1) {
+            /* stop the symbol from becoming too wide (spec Section 10) */
+            while (cc_width + 4 >= rows * 4) {
                 cc_width--;
-                rows = (int) Math.ceil(codewords_used / (double) cc_width);
             }
-
-            if (rows < 3) {
-                rows = 3;
+            while (cc_width * rows < codewords_used) {
+                rows++;
+                if (cc_width + 5 < rows * 4) {
+                    cc_width++;
+                }
             }
 
             codewords_total = cc_width * rows;
@@ -1558,10 +1568,6 @@ public class Composite extends Symbol {
                     /* This may push the symbol up to the next size */
                 }
             }
-        }
-
-        if (binary_string.length() > 11805) { /* (2361 * 5) */
-            throw OkapiInputException.inputTooLong();
         }
 
         /* size of the symbol may have changed when adding data in the above sequence */

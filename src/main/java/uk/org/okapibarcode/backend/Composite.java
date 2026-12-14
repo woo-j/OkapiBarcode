@@ -1238,9 +1238,17 @@ public class Composite extends Symbol {
         value = 0;
         target_bitsize = 0;
 
-        if (inputData.length >= 8 && inputData[0] == '1' && (inputData[1] == '0' || inputData[1] == '1' || inputData[1] == '7')) {
-            /* Source starts (10), (11) or (17) */
-            encoding_method = 2;
+        if (inputData.length >= 8) {
+            if (inputData[0] == '1' && inputData[1] == '0') {
+                /* Source starts (10) */
+                encoding_method = 2;
+            } else if (inputData[0] == '1' && inputData[1] == '1' && isCompressibleDate(inputData, 2)) {
+                /* Source starts (11) and date is compressible */
+                encoding_method = 2;
+            } else if (inputData[0] == '1' && inputData[1] == '7' && isCompressibleDate(inputData, 2)) {
+                /* Source starts (17) and date is compressible */
+                encoding_method = 2;
+            }
         }
 
         if (inputData.length >= 2 && inputData[0] == '9' && inputData[1] == '0') {
@@ -2339,5 +2347,17 @@ public class Composite extends Symbol {
             pattern[i] = bin2pat(bin);
             rowHeight[i] = 3;
         }
+    }
+
+    /** YYMMDD, where 00 <= YY <= 99, 01 <= MM <= 12, 00 <= DD <= 31 */
+    private static boolean isCompressibleDate(int[] inputData, int index) {
+        for (int i = index; i < index + 6; i++) {
+            if (inputData[i] < '0' || inputData[i] > '9') {
+                return false;
+            }
+        }
+        int month = ((inputData[index + 2] - '0') * 10) + (inputData[index + 3] - '0');
+        int day = ((inputData[index + 4] - '0') * 10) + (inputData[index + 5] - '0');
+        return month >= 1 && month <= 12 && day <= 31;
     }
 }

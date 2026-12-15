@@ -795,9 +795,9 @@ public class DataBarExpanded extends Symbol {
 
         if (generalField.length != 0) {
 
-            EncodeMode[] generalFieldType = getInitialEncodeModes(generalField);
-            boolean trailingDigit = applyGeneralFieldRules(generalFieldType); // modifies generalFieldType
-            lastMode = appendToBinaryString(generalField, generalFieldType, trailingDigit, false, binaryString); // modifies binaryString
+            EncodeMode[] generalFieldType = getInitialEncodeModes(generalField, 0);
+            boolean trailingDigit = applyGeneralFieldRules(generalFieldType, EncodeMode.NUMERIC); // modifies generalFieldType
+            lastMode = appendToBinaryString(generalField, generalFieldType, EncodeMode.NUMERIC, trailingDigit, false, binaryString); // modifies binaryString
             remainder = calculateRemainder(binaryString.length(), stacked, blocksPerRow);
 
             if (trailingDigit) {
@@ -929,13 +929,14 @@ public class DataBarExpanded extends Symbol {
         infoLine();
     }
 
-    protected static EncodeMode[] getInitialEncodeModes(int[] generalField) {
+    protected static EncodeMode[] getInitialEncodeModes(int[] generalField, int start) {
 
-        EncodeMode[] generalFieldType = new EncodeMode[generalField.length];
+        int len = generalField.length - start;
+        EncodeMode[] generalFieldType = new EncodeMode[len];
 
-        for (int i = 0; i < generalField.length; i++) {
+        for (int i = 0; i < len; i++) {
             /* Tables 11, 12, 13 - ISO/IEC 646 encodation */
-            int c = generalField[i];
+            int c = generalField[start + i];
             EncodeMode mode;
             if (c == FNC1) {
                 // FNC1 can be encoded in any system
@@ -958,14 +959,14 @@ public class DataBarExpanded extends Symbol {
             generalFieldType[i] = mode;
         }
 
-        for (int i = 0; i < generalField.length - 1; i++) {
-            if (generalFieldType[i] == EncodeMode.ISOIEC && generalField[i + 1] == FNC1) {
+        for (int i = 0; i < len - 1; i++) {
+            if (generalFieldType[i] == EncodeMode.ISOIEC && generalField[start + i + 1] == FNC1) {
                 generalFieldType[i + 1] = EncodeMode.ISOIEC;
             }
         }
 
-        for (int i = 0; i < generalField.length - 1; i++) {
-            if (generalFieldType[i] == EncodeMode.ALPHA_OR_ISO && generalField[i + 1] == FNC1) {
+        for (int i = 0; i < len - 1; i++) {
+            if (generalFieldType[i] == EncodeMode.ALPHA_OR_ISO && generalField[start + i + 1] == FNC1) {
                 generalFieldType[i + 1] = EncodeMode.ALPHA_OR_ISO;
             }
         }
@@ -973,15 +974,35 @@ public class DataBarExpanded extends Symbol {
         return generalFieldType;
     }
 
+    /** Similar to {@link #applyGeneralFieldRules(EncodeMode[], EncodeMode)}, but treating FNC1 as an implicit numeric latch. */
+    protected static boolean applyGeneralFieldRules(int[] generalField, EncodeMode[] generalFieldType, EncodeMode initialMode) {
+        boolean trailingDigit = applyGeneralFieldRules(generalFieldType, initialMode);
+        for (int i = 0; i < generalField.length - 1; i++) {
+            if (generalField[i] == FNC1 && generalFieldType[i] != EncodeMode.NUMERIC) {
+                // this FNC1 acts as a numeric latch; plan the rest of the field again, starting in numeric mode
+                EncodeMode[] rest = getInitialEncodeModes(generalField, i + 1);
+                trailingDigit = applyGeneralFieldRules(rest, EncodeMode.NUMERIC);
+                System.arraycopy(rest, 0, generalFieldType, i + 1, rest.length);
+            }
+        }
+        return trailingDigit;
+    }
+
     /** Attempts to apply encoding rules from sections 7.2.5.5.1 to 7.2.5.5.3 of ISO/IEC 24724:2006 */
-    protected static boolean applyGeneralFieldRules(EncodeMode[] generalFieldType) {
+    protected static boolean applyGeneralFieldRules(EncodeMode[] generalFieldType, EncodeMode initialMode) {
 
         int block_count, i, j, k;
         EncodeMode current, next, last;
-        int[] blockLength = new int[generalFieldType.length + 1];
-        EncodeMode[] blockType = new EncodeMode[generalFieldType.length + 1];
+        int[] blockLength = new int[generalFieldType.length + 2];
+        EncodeMode[] blockType = new EncodeMode[generalFieldType.length + 2];
 
         block_count = 0;
+
+        if (initialMode != EncodeMode.NUMERIC) {
+            blockLength[block_count] = 0;
+            blockType[block_count] = initialMode;
+            block_count++;
+        }
 
         blockLength[block_count] = 1;
         blockType[block_count] = generalFieldType[0];
@@ -1088,21 +1109,31 @@ public class DataBarExpanded extends Symbol {
         }
     }
 
-    protected static EncodeMode appendToBinaryString(int[] generalField, EncodeMode[] generalFieldType, boolean trailingDigit, boolean treatFnc1AsNumericLatch, StringBuilder binaryString) {
+    protected static EncodeMode appendToBinaryString(int[] generalField, EncodeMode[] generalFieldType, EncodeMode initialMode, boolean trailingDigit, boolean treatFnc1AsNumericLatch, StringBuilder binaryString) {
 
-        EncodeMode lastMode = EncodeMode.NUMERIC;
         int value, d1, d2;
 
-        /* Set initial mode if not NUMERIC */
-        if (generalFieldType[0] == EncodeMode.ALPHA) {
+        /* Set initial mode if necessary */
+        if (initialMode == EncodeMode.NUMERIC && generalFieldType[0] == EncodeMode.ALPHA) {
             binaryString.append("0000"); /* Alphanumeric latch */
-            lastMode = EncodeMode.ALPHA;
         }
-        if (generalFieldType[0] == EncodeMode.ISOIEC) {
+        else if (initialMode == EncodeMode.NUMERIC && generalFieldType[0] == EncodeMode.ISOIEC) {
             binaryString.append("0000"); /* Alphanumeric latch */
             binaryString.append("00100"); /* ISO/IEC 646 latch */
-            lastMode = EncodeMode.ISOIEC;
         }
+        else if (initialMode == EncodeMode.ALPHA && generalFieldType[0] == EncodeMode.NUMERIC) {
+            binaryString.append("000"); /* Numeric latch */
+        }
+        else if (initialMode == EncodeMode.ALPHA && generalFieldType[0] == EncodeMode.ISOIEC) {
+            binaryString.append("00100"); /* ISO/IEC 646 latch */
+        }
+        else if (initialMode == EncodeMode.ISOIEC && generalFieldType[0] == EncodeMode.NUMERIC) {
+            binaryString.append("000"); /* Numeric latch */
+        }
+        else if (initialMode == EncodeMode.ISOIEC && generalFieldType[0] == EncodeMode.ALPHA) {
+            binaryString.append("00100"); /* Alphanumeric latch */
+        }
+        EncodeMode lastMode = generalFieldType[0];
 
         int i = 0;
 

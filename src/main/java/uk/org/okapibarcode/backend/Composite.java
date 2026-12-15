@@ -1223,7 +1223,7 @@ public class Composite extends Symbol {
     private boolean cc_binary_string() {
         /* Handles all data encodation from section 5 of ISO/IEC 24723 */
         int encoding_method, read_posn, d1, d2, value, alpha_pad;
-        int ai_crop, fnc1_latch;
+        int ai_crop, next_ai_posn, fnc1_latch;
         int group_val;
         int ai90_mode;
         int numeric_value, table3_letter;
@@ -1231,6 +1231,7 @@ public class Composite extends Symbol {
         encoding_method = 1;
         read_posn = 0;
         ai_crop = 0;
+        next_ai_posn = 0;
         fnc1_latch = 0;
         alpha_pad = 0;
         ai90_mode = 0;
@@ -1238,35 +1239,18 @@ public class Composite extends Symbol {
         value = 0;
         target_bitsize = 0;
 
-        if (inputData.length >= 8) {
-            if (inputData[0] == '1' && inputData[1] == '0') {
-                /* Source starts (10) */
-                encoding_method = 2;
-            } else if (inputData[0] == '1' && inputData[1] == '1' && isCompressibleDate(inputData, 2)) {
-                /* Source starts (11) and date is compressible */
-                encoding_method = 2;
-            } else if (inputData[0] == '1' && inputData[1] == '7' && isCompressibleDate(inputData, 2)) {
-                /* Source starts (17) and date is compressible */
-                encoding_method = 2;
-            }
-        }
-
-        if (inputData.length >= 2 && inputData[0] == '9' && inputData[1] == '0') {
+        if (inputData.length >= 2 && inputData[0] == '1' && inputData[1] == '0') {
+            /* Source starts (10) */
+            encoding_method = 2;
+        } else if (inputData.length >= 8 && inputData[0] == '1' && inputData[1] == '1' && isCompressibleDate(inputData, 2)) {
+            /* Source starts (11) and date is compressible */
+            encoding_method = 2;
+        } else if (inputData.length >= 8 && inputData[0] == '1' && inputData[1] == '7' && isCompressibleDate(inputData, 2)) {
+            /* Source starts (17) and date is compressible */
+            encoding_method = 2;
+        } else if (inputData.length >= 2 && inputData[0] == '9' && inputData[1] == '0') {
             /* Source starts (90) */
             encoding_method = 3;
-        }
-
-        info("Composite Encodation: ");
-        switch (encoding_method) {
-            case 1:
-                infoLine("0");
-                break;
-            case 2:
-                infoLine("10");
-                break;
-            case 3:
-                infoLine("11");
-                break;
         }
 
         binary_string = new StringBuilder();
@@ -1281,34 +1265,30 @@ public class Composite extends Symbol {
             binary_string.append("10");
 
             if (inputData[1] == '0') {
-                /* No date data */
+                /* Batch or Lot Number AI (10), no date data */
                 binary_string.append("11");
+                read_posn = 2;
             } else {
-                /* Production Date (11) or Expiration Date (17) */
+                /* Production Date AI (11) or Expiration Date AI (17) */
                 group_val = ((10 * (inputData[2] - '0')) + (inputData[3] - '0')) * 384;
                 group_val += (((10 * (inputData[4] - '0')) + (inputData[5] - '0')) - 1) * 32;
                 group_val += (10 * (inputData[6] - '0')) + (inputData[7] - '0');
                 binaryAppend(binary_string, group_val, 16);
                 if (inputData[1] == '1') {
-                    /* Production Date AI 11 */
+                    /* Production Date AI (11) */
                     binary_string.append('0');
                 } else {
-                    /* Expiration Date AI 17 */
+                    /* Expiration Date AI (17) */
                     binary_string.append('1');
                 }
                 read_posn = 8;
-            }
-
-            if((read_posn + 2) < inputData.length) {
-                if ((inputData[read_posn] == '1') && (inputData[read_posn + 1] == '0')) {
+                if (read_posn + 2 < inputData.length && inputData[read_posn] == '1' && inputData[read_posn + 1] == '0') {
                     /* Followed by AI 10 - strip this from general field */
                     read_posn += 2;
                 } else {
                     /* An FNC1 character needs to be inserted in the general field */
                     fnc1_latch = 1;
                 }
-            } else {
-                fnc1_latch = 1;
             }
         }
 
@@ -1329,38 +1309,19 @@ public class Composite extends Symbol {
             int[] ninety = Arrays.copyOfRange(inputData, 2, j);
 
             /* Find out if the AI 90 data is alphabetic or numeric or both */
-
             int alpha = 0;
-            int alphanum = 0;
             int numeric = 0;
-
+            int other = 0;
             for (int i = 0; i < ninety.length; i++) {
-
-                if ((ninety[i] >= 'A') && (ninety[i] <= 'Z')) {
+                if (ninety[i] >= 'A' && ninety[i] <= 'Z') {
                     /* Character is alphabetic */
-                    alpha += 1;
-                }
-
-                if ((ninety[i] >= '0') && (ninety[i] <= '9')) {
+                    alpha++;
+                } else if (ninety[i] >= '0' && ninety[i] <= '9') {
                     /* Character is numeric */
-                    numeric += 1;
-                }
-
-                switch (ninety[i]) {
-                    case '*':
-                    case ',':
-                    case '-':
-                    case '.':
-                    case '/':
-                        alphanum += 1;
-                        break;
-                }
-
-                if (!((ninety[i] >= '0' && ninety[i] <= '9') || (ninety[i] >= 'A' && ninety[i] <= 'Z'))) {
-                    if (ninety[i] != '*' && ninety[i] != ',' && ninety[i] != '-' && ninety[i] != '.' && ninety[i] != '/') {
-                        /* An Invalid AI 90 character */
-                        throw new OkapiInputException("Invalid AI 90 data");
-                    }
+                    numeric++;
+                } else {
+                    /* Anything else */
+                    other++;
                 }
             }
 
@@ -1372,20 +1333,20 @@ public class Composite extends Symbol {
                 }
             }
 
-            int test2 = 0;
+            boolean test2 = false;
             for (int i = 0; i < test1; i++) {
-                if (!(ninety[i] >= '0' && ninety[i] <= '9')) {
-                    test2 = 1; // non-digit before first uppercase alpha
+                if (ninety[i] < '0' || ninety[i] > '9') {
+                    test2 = true; // non-digit before first uppercase alpha
                 }
             }
 
             /* leading zeros are not permitted */
-            int test3 = 0;
+            boolean test3 = false;
             if (test1 >= 1 && ninety[0] == '0') {
-                test3 = 1; // leading zero found
+                test3 = true; // leading zero found
             }
 
-            if (test1 != -1 && test2 == 0 && test3 == 0) {
+            if (test1 != -1 && !test2 && !test3) {
                 /* Encodation method "11" can be used */
                 binary_string.append("11");
 
@@ -1395,23 +1356,26 @@ public class Composite extends Symbol {
                 /* Decide on numeric, alpha or alphanumeric mode */
                 /* Alpha mode is a special mode for AI 90 */
 
-                if (alphanum > 0) {
+                int leadingDigits = 0;
+                for (int i = test1 + 1; i < ninety.length && ninety[i] >= '0' && ninety[i] <= '9'; i++) {
+                    leadingDigits++;
+                }
+
+                if (other == 0 && alpha > numeric) {
+                    /* Alphabetic mode */
+                    binary_string.append("11");
+                    ai90_mode = 2;
+                } else if ((other == 0 && alpha == 0) || leadingDigits >= 4) {
+                    /* Numeric mode */
+                    binary_string.append("10");
+                    ai90_mode = 3;
+                } else {
                     /* Alphanumeric mode */
                     binary_string.append('0');
                     ai90_mode = 1;
-                } else {
-                    if (alpha > numeric) {
-                        /* Alphabetic mode */
-                        binary_string.append("11");
-                        ai90_mode = 2;
-                    } else {
-                        /* Numeric mode */
-                        binary_string.append("10");
-                        ai90_mode = 3;
-                    }
                 }
 
-                int next_ai_posn = 2 + ninety.length;
+                next_ai_posn = 2 + ninety.length;
 
                 if (next_ai_posn < inputData.length && inputData[next_ai_posn] == FNC1) {
                     /* There are more AIs afterwards */
@@ -1466,14 +1430,16 @@ public class Composite extends Symbol {
                 read_posn = test1 + 3;
 
             } else {
-                /* Use general field encodation instead */
+                /* We hoped to use encodation method "11", but we can't; use general field encodation instead */
                 binary_string.append('0');
                 read_posn = 0;
+                encoding_method = 1;
             }
 
             /* Now encode the rest of the AI 90 data field */
+            /* If mode is alphanumeric or numeric, it's handled below, not here */
             if (ai90_mode == 2) {
-                /* Alpha encodation (section 5.2.3) */
+                /* Alpha encodation (section 5.3.3) */
                 do {
                     if (inputData[read_posn] >= '0' && inputData[read_posn] <= '9') {
                         binaryAppend(binary_string, inputData[read_posn] + 4, 6);
@@ -1489,42 +1455,20 @@ public class Composite extends Symbol {
                 alpha_pad = 1; /* This is overwritten if a general field is encoded */
             }
 
-            if (ai90_mode == 1) {
-                /* Alphanumeric mode */
-                do {
-                    if (inputData[read_posn] >= '0' && inputData[read_posn] <= '9') {
-                        binaryAppend(binary_string, inputData[read_posn] - 43, 5);
-                    }
-                    if (inputData[read_posn] >= 'A' && inputData[read_posn] <= 'Z') {
-                        binaryAppend(binary_string, inputData[read_posn] - 33, 6);
-                    }
-                    switch (inputData[read_posn]) {
-                        case FNC1:
-                            binary_string.append("01111");
-                            break;
-                        case '*':
-                            binary_string.append("111010");
-                            break;
-                        case ',':
-                            binary_string.append("111011");
-                            break;
-                        case '-':
-                            binary_string.append("111100");
-                            break;
-                        case '.':
-                            binary_string.append("111101");
-                            break;
-                        case '/':
-                            binary_string.append("111110");
-                            break;
-                    }
-                    read_posn++;
-                } while (inputData[read_posn - 1] != FNC1 && read_posn < inputData.length);
-            }
-
-            read_posn += (2 * ai_crop);
-
         } // end encodation method "11" (AI 90) handling
+
+        info("Composite Encodation: ");
+        switch (encoding_method) {
+            case 1:
+                infoLine("0");
+                break;
+            case 2:
+                infoLine("10");
+                break;
+            case 3:
+                infoLine("11");
+                break;
+        }
 
         /* The compressed data field has been processed if appropriate - the
          rest of the data (if any) goes into a general-purpose data compaction field */
@@ -1532,11 +1476,21 @@ public class Composite extends Symbol {
         int[] generalField;
         boolean fnc1Next = (read_posn < inputData.length && inputData[read_posn] == FNC1);
         if (fnc1_latch == 1 && !fnc1Next) {
-            /* Encodation method "10" has been used but it is not followed by AI 10, so a FNC1 character
-             needs to be added (as long as the user did not already add an explicit FNC1 somehow...) */
+            // encodation method "10" has been used but it is not followed by AI 10, so a FNC1 character
+            // needs to be added (as long as the user did not already add an explicit FNC1 somehow...)
             generalField = new int[inputData.length - read_posn + 1];
             generalField[0] = FNC1;
             System.arraycopy(inputData, read_posn, generalField, 1, generalField.length - 1);
+        } else if (ai_crop != 0) {
+            // encodation method "11" has been used for AI 90, and AI 21 or 8004 follows, so leave the next AI
+            // out of the general field; note that there may be some AI 90 data remaining to be encoded first
+            int aiLength = 2 * ai_crop;
+            int totalLength = inputData.length - read_posn - aiLength;
+            int beforeLength = next_ai_posn + 1 - read_posn;
+            int afterLength = totalLength - beforeLength;
+            generalField = new int[totalLength];
+            System.arraycopy(inputData, read_posn, generalField, 0, beforeLength); // before next AI
+            System.arraycopy(inputData, read_posn + beforeLength + aiLength, generalField, beforeLength, afterLength); // after next AI
         } else {
             generalField = Arrays.copyOfRange(inputData, read_posn, inputData.length);
         }
@@ -1545,12 +1499,11 @@ public class Composite extends Symbol {
         EncodeMode lastMode = EncodeMode.NUMERIC;
 
         if (generalField.length != 0) {
-
             alpha_pad = 0;
-            EncodeMode[] generalFieldType = DataBarExpanded.getInitialEncodeModes(generalField);
-            trailingDigit = DataBarExpanded.applyGeneralFieldRules(generalFieldType); // modifies generalFieldType
-            lastMode = DataBarExpanded.appendToBinaryString(generalField, generalFieldType, trailingDigit, true, binary_string); // modifies binary_string
-
+            EncodeMode initialMode = (ai90_mode == 1 ? EncodeMode.ALPHA : EncodeMode.NUMERIC);
+            EncodeMode[] generalFieldType = DataBarExpanded.getInitialEncodeModes(generalField, 0);
+            trailingDigit = DataBarExpanded.applyGeneralFieldRules(generalField, generalFieldType, initialMode); // modifies generalFieldType
+            lastMode = DataBarExpanded.appendToBinaryString(generalField, generalFieldType, initialMode, trailingDigit, true, binary_string); // modifies binary_string
         }
 
         if (!calculateSymbolSize()) {

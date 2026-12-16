@@ -367,9 +367,7 @@ public class DataBar14 extends Symbol {
                     latch = '1';
                 }
             }
-            if (symbolWidth < writer) {
-                symbolWidth = writer;
-            }
+            symbolWidth = writer;
 
             if(linkageFlag) {
                 /* separator pattern for composite symbol */
@@ -407,7 +405,7 @@ public class DataBar14 extends Symbol {
                     }
                 }
             }
-            rowCount = rowCount + 1;
+            rowCount++;
 
             count = 0;
             check_digit = 0;
@@ -506,10 +504,9 @@ public class DataBar14 extends Symbol {
                     }
                 }
             }
-            rowCount = rowCount + 1;
-            if (symbolWidth < 50) {
-                symbolWidth = 50;
-            }
+            rowCount++;
+            symbolWidth = 50;
+            readable = "";
         }
 
         if (mode == Mode.OMNI) {
@@ -593,9 +590,6 @@ public class DataBar14 extends Symbol {
                 }
             }
 
-            if (symbolWidth < 50) {
-                symbolWidth = 50;
-            }
             if (linkageFlag) {
                 /* separator pattern for composite symbol */
                 for (i = 4; i < 46; i++) {
@@ -617,7 +611,9 @@ public class DataBar14 extends Symbol {
                     }
                 }
             }
-            rowCount = rowCount + 1;
+            rowCount++;
+            symbolWidth = 50;
+            readable = "";
         }
 
         StringBuilder pat = new StringBuilder(symbolWidth);

@@ -653,7 +653,7 @@ public class Composite extends Symbol {
         int bottom_shift = 0; // linear component x-coordinate shift
         linearWidth = 0;
 
-        if (linearContent.isEmpty()) {
+        if (linearContent == null || linearContent.isEmpty()) {
             throw new OkapiInputException("No linear data set");
         }
 

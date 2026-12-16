@@ -801,9 +801,14 @@ public class DataBarExpanded extends Symbol {
             remainder = calculateRemainder(binaryString.length(), stacked, blocksPerRow);
 
             if (trailingDigit) {
-                /* There is still one more numeric digit to encode */
+                /* There is still one more numeric digit (or FNC1) to encode */
+                assert lastMode == EncodeMode.NUMERIC;
                 int i = generalField.length - 1;
-                if (lastMode == EncodeMode.NUMERIC) {
+                if (generalField[i] == FNC1) {
+                    binaryString.append("0000"); // latch alphanumeric
+                    binaryString.append("01111"); // FNC1
+                    lastMode = EncodeMode.ALPHA;
+                } else {
                     if (remainder >= 4 && remainder <= 6) {
                         value = generalField[i] - '0';
                         value++;
@@ -814,9 +819,6 @@ public class DataBarExpanded extends Symbol {
                         value = (11 * d1) + d2 + 8;
                         binaryAppend(binaryString, value, 7);
                     }
-                } else {
-                    value = generalField[i] - 43;
-                    binaryAppend(binaryString, value, 5);
                 }
             }
         }

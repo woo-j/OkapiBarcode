@@ -150,6 +150,9 @@ public class Upc extends Symbol {
      * @param guardPatternExtraHeight the extra height used for the guard patterns
      */
     public void setGuardPatternExtraHeight(int guardPatternExtraHeight) {
+        if (guardPatternExtraHeight < 0) {
+            throw new IllegalArgumentException("Invalid guard pattern extra height: " + guardPatternExtraHeight);
+        }
         this.guardPatternExtraHeight = guardPatternExtraHeight;
     }
 

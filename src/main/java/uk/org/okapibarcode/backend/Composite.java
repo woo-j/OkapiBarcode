@@ -492,7 +492,7 @@ public class Composite extends Symbol {
     private DataType linearDataType;
     private String linearContent;
     private CompositeMode userPreferredMode = CompositeMode.CC_A;
-    private Integer guardPatternExtraHeight; // for UPC and EAN only
+    private int guardPatternExtraHeight = 5; // for UPC and EAN only
     private int separatorHeight = 1; // for all except UPC and EAN
     private Integer preferredColumns; // for DataBar Expanded Stacked only
 
@@ -609,15 +609,29 @@ public class Composite extends Symbol {
     /**
      * Sets the extra height used for the guard patterns. Used only when the linear component is
      * {@link LinearEncoding#EAN}, {@link LinearEncoding#UPCA} or {@link LinearEncoding#UPCE}.
+     * The default value is {@code 5}.
      *
      * @param guardPatternExtraHeight the extra height used for the guard patterns
      */
     public void setGuardPatternExtraHeight(int guardPatternExtraHeight) {
+        if (guardPatternExtraHeight < 0) {
+            throw new IllegalArgumentException("Invalid guard pattern extra height: " + guardPatternExtraHeight);
+        }
         this.guardPatternExtraHeight = guardPatternExtraHeight;
     }
 
     /**
-     * Sets the separator height to use between the linear component and the 2D component. Used
+     * Returns the extra height used for the guard patterns. Used only when the linear component is
+     * {@link LinearEncoding#EAN}, {@link LinearEncoding#UPCA} or {@link LinearEncoding#UPCE}.
+     *
+     * @return the extra height used for the guard patterns
+     */
+    public int getGuardPatternExtraHeight() {
+        return guardPatternExtraHeight;
+    }
+
+    /**
+     * Sets the separator height used between the linear component and the 2D component. Used
      * for all types of linear components <b>except</b> {@link LinearEncoding#EAN},
      * {@link LinearEncoding#UPCA} or {@link LinearEncoding#UPCE}. The default value is {@code 1}.
      *
@@ -625,9 +639,20 @@ public class Composite extends Symbol {
      */
     public void setSeparatorHeight(int separatorHeight) {
         if (separatorHeight < 1) {
-            throw new IllegalArgumentException("Invalid Composite separator height: " + separatorHeight);
+            throw new IllegalArgumentException("Invalid separator height: " + separatorHeight);
         }
         this.separatorHeight = separatorHeight;
+    }
+
+    /**
+     * Returns the separator height used between the linear component and the 2D component. Used
+     * for all types of linear components <b>except</b> {@link LinearEncoding#EAN},
+     * {@link LinearEncoding#UPCA} or {@link LinearEncoding#UPCE}.
+     *
+     * @return the separator height used between the linear component and the 2D component
+     */
+    public int getSeparatorHeight() {
+        return separatorHeight;
     }
 
     /**
@@ -642,6 +667,16 @@ public class Composite extends Symbol {
             throw new IllegalArgumentException("Invalid column count: " + columns);
         }
         this.preferredColumns = columns;
+    }
+
+    /**
+     * Returns the preferred width of a stacked symbol, or {@code null} if there is no preference.
+     * Valid only when using a {@link LinearEncoding#DATABAR_EXPANDED_STACK} linear component.
+     *
+     * @return the preferred width of a stacked symbol
+     */
+    public Integer getPreferredColumns() {
+        return preferredColumns;
     }
 
     @Override
@@ -667,9 +702,7 @@ public class Composite extends Symbol {
                 Upc upca = new Upc();
                 upca.setMode(Upc.Mode.UPCA);
                 upca.setLinkageFlag(true);
-                if (guardPatternExtraHeight != null) {
-                    upca.setGuardPatternExtraHeight(guardPatternExtraHeight);
-                }
+                upca.setGuardPatternExtraHeight(guardPatternExtraHeight);
                 linear = upca;
                 bottom_shift = 6;
                 top_shift = 3;
@@ -678,9 +711,7 @@ public class Composite extends Symbol {
                 Upc upce = new Upc();
                 upce.setMode(Upc.Mode.UPCE);
                 upce.setLinkageFlag(true);
-                if (guardPatternExtraHeight != null) {
-                    upce.setGuardPatternExtraHeight(guardPatternExtraHeight);
-                }
+                upce.setGuardPatternExtraHeight(guardPatternExtraHeight);
                 linear = upce;
                 bottom_shift = 6;
                 top_shift = 3;
@@ -696,9 +727,7 @@ public class Composite extends Symbol {
                     top_shift = 3;
                 }
                 ean.setLinkageFlag(true);
-                if (guardPatternExtraHeight != null) {
-                    ean.setGuardPatternExtraHeight(guardPatternExtraHeight);
-                }
+                ean.setGuardPatternExtraHeight(guardPatternExtraHeight);
                 linear = ean;
                 break;
             case CODE_128:

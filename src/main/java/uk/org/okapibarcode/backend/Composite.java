@@ -943,7 +943,8 @@ public class Composite extends Symbol {
 
         latch = true;
         for (i = 0; i < linearContent.length(); i++) {
-            if ((linearContent.charAt(i) >= '0') && (linearContent.charAt(i) <= '9')) {
+            char c = linearContent.charAt(i);
+            if (c >= '0' && c <= '9') {
                 if (latch) {
                     length++;
                 }
@@ -969,69 +970,52 @@ public class Composite extends Symbol {
             /* CC-A 2D component - calculate remaining space */
             switch (cc_width) {
                 case 2:
-                    if (binary_length > 167) {
-                        return false;
-                    }
-                    if (binary_length <= 167) {
-                        target_bitsize = 167;
-                    }
-                    if (binary_length <= 138) {
-                        target_bitsize = 138;
-                    }
-                    if (binary_length <= 118) {
-                        target_bitsize = 118;
-                    }
-                    if (binary_length <= 108) {
-                        target_bitsize = 108;
-                    }
-                    if (binary_length <= 88) {
-                        target_bitsize = 88;
-                    }
-                    if (binary_length <= 78) {
-                        target_bitsize = 78;
-                    }
                     if (binary_length <= 59) {
                         target_bitsize = 59;
+                    } else if (binary_length <= 78) {
+                        target_bitsize = 78;
+                    } else if (binary_length <= 88) {
+                        target_bitsize = 88;
+                    } else if (binary_length <= 108) {
+                        target_bitsize = 108;
+                    } else if (binary_length <= 118) {
+                        target_bitsize = 118;
+                    } else if (binary_length <= 138) {
+                        target_bitsize = 138;
+                    } else if (binary_length <= 167) {
+                        target_bitsize = 167;
+                    } else {
+                        return false;
                     }
                     break;
                 case 3:
-                    if (binary_length > 167) {
-                        return false;
-                    }
-                    if (binary_length <= 167) {
-                        target_bitsize = 167;
-                    }
-                    if (binary_length <= 138) {
-                        target_bitsize = 138;
-                    }
-                    if (binary_length <= 118) {
-                        target_bitsize = 118;
-                    }
-                    if (binary_length <= 98) {
-                        target_bitsize = 98;
-                    }
                     if (binary_length <= 78) {
                         target_bitsize = 78;
+                    } else if (binary_length <= 98) {
+                        target_bitsize = 98;
+                    } else if (binary_length <= 118) {
+                        target_bitsize = 118;
+                    } else if (binary_length <= 138) {
+                        target_bitsize = 138;
+                    } else if (binary_length <= 167) {
+                        target_bitsize = 167;
+                    } else {
+                        return false;
                     }
                     break;
                 case 4:
-                    if (binary_length > 197) {
-                        return false;
-                    }
-                    if (binary_length <= 197) {
-                        target_bitsize = 197;
-                    }
-                    if (binary_length <= 167) {
-                        target_bitsize = 167;
-                    }
-                    if (binary_length <= 138) {
-                        target_bitsize = 138;
-                    }
-                    if (binary_length <= 108) {
-                        target_bitsize = 108;
-                    }
                     if (binary_length <= 78) {
                         target_bitsize = 78;
+                    } else if (binary_length <= 108) {
+                        target_bitsize = 108;
+                    } else if (binary_length <= 138) {
+                        target_bitsize = 138;
+                    } else if (binary_length <= 167) {
+                        target_bitsize = 167;
+                    } else if (binary_length <= 197) {
+                        target_bitsize = 197;
+                    } else {
+                        return false;
                     }
                     break;
             }
@@ -1041,102 +1025,74 @@ public class Composite extends Symbol {
             /* CC-B 2D component - calculated from ISO/IEC 24728 Table 1  */
             switch (cc_width) {
                 case 2:
-                    if (binary_length > 336) {
-                        return false;
-                    }
-                    if (binary_length <= 336) {
-                        target_bitsize = 336;
-                    }
-                    if (binary_length <= 296) {
-                        target_bitsize = 296;
-                    }
-                    if (binary_length <= 256) {
-                        target_bitsize = 256;
-                    }
-                    if (binary_length <= 208) {
-                        target_bitsize = 208;
-                    }
-                    if (binary_length <= 160) {
-                        target_bitsize = 160;
-                    }
-                    if (binary_length <= 104) {
-                        target_bitsize = 104;
-                    }
                     if (binary_length <= 56) {
                         target_bitsize = 56;
+                    } else if (binary_length <= 104) {
+                        target_bitsize = 104;
+                    } else if (binary_length <= 160) {
+                        target_bitsize = 160;
+                    } else if (binary_length <= 208) {
+                        target_bitsize = 208;
+                    } else if (binary_length <= 256) {
+                        target_bitsize = 256;
+                    } else if (binary_length <= 296) {
+                        target_bitsize = 296;
+                    } else if (binary_length <= 336) {
+                        target_bitsize = 336;
+                    } else {
+                        return false;
                     }
                     break;
                 case 3:
-                    if (binary_length > 768) {
-                        return false;
-                    }
-                    if (binary_length <= 768) {
-                        target_bitsize = 768;
-                    }
-                    if (binary_length <= 648) {
-                        target_bitsize = 648;
-                    }
-                    if (binary_length <= 536) {
-                        target_bitsize = 536;
-                    }
-                    if (binary_length <= 416) {
-                        target_bitsize = 416;
-                    }
-                    if (binary_length <= 304) {
-                        target_bitsize = 304;
-                    }
-                    if (binary_length <= 208) {
-                        target_bitsize = 208;
-                    }
-                    if (binary_length <= 152) {
-                        target_bitsize = 152;
-                    }
-                    if (binary_length <= 112) {
-                        target_bitsize = 112;
-                    }
-                    if (binary_length <= 72) {
-                        target_bitsize = 72;
-                    }
                     if (binary_length <= 32) {
                         target_bitsize = 32;
+                    } else if (binary_length <= 72) {
+                        target_bitsize = 72;
+                    } else if (binary_length <= 112) {
+                        target_bitsize = 112;
+                    } else if (binary_length <= 152) {
+                        target_bitsize = 152;
+                    } else if (binary_length <= 208) {
+                        target_bitsize = 208;
+                    } else if (binary_length <= 304) {
+                        target_bitsize = 304;
+                    } else if (binary_length <= 416) {
+                        target_bitsize = 416;
+                    } else if (binary_length <= 536) {
+                        target_bitsize = 536;
+                    } else if (binary_length <= 648) {
+                        target_bitsize = 648;
+                    } else if (binary_length <= 768) {
+                        target_bitsize = 768;
+                    } else {
+                        return false;
                     }
                     break;
                 case 4:
-                    if (binary_length > 1184) {
-                        return false;
-                    }
-                    if (binary_length <= 1184) {
-                        target_bitsize = 1184;
-                    }
-                    if (binary_length <= 1016) {
-                        target_bitsize = 1016;
-                    }
-                    if (binary_length <= 840) {
-                        target_bitsize = 840;
-                    }
-                    if (binary_length <= 672) {
-                        target_bitsize = 672;
-                    }
-                    if (binary_length <= 496) {
-                        target_bitsize = 496;
-                    }
-                    if (binary_length <= 352) {
-                        target_bitsize = 352;
-                    }
-                    if (binary_length <= 264) {
-                        target_bitsize = 264;
-                    }
-                    if (binary_length <= 208) {
-                        target_bitsize = 208;
-                    }
-                    if (binary_length <= 152) {
-                        target_bitsize = 152;
-                    }
-                    if (binary_length <= 96) {
-                        target_bitsize = 96;
-                    }
                     if (binary_length <= 56) {
                         target_bitsize = 56;
+                    } else if (binary_length <= 96) {
+                        target_bitsize = 96;
+                    } else if (binary_length <= 152) {
+                        target_bitsize = 152;
+                    } else if (binary_length <= 208) {
+                        target_bitsize = 208;
+                    } else if (binary_length <= 264) {
+                        target_bitsize = 264;
+                    } else if (binary_length <= 352) {
+                        target_bitsize = 352;
+                    } else if (binary_length <= 496) {
+                        target_bitsize = 496;
+                    } else if (binary_length <= 672) {
+                        target_bitsize = 672;
+                    } else if (binary_length <= 840) {
+                        target_bitsize = 840;
+                    } else if (binary_length <= 1016) {
+                        target_bitsize = 1016;
+                    } else if (binary_length <= 1184) {
+                        target_bitsize = 1184;
+                    } else {
+                        return false;
                     }
                     break;
             }
@@ -1560,41 +1516,18 @@ public class Composite extends Symbol {
         return true;
     }
 
-    private void logBinaryString() {
-        int i, nibble;
-        /* Display binary string as hexadecimal */
-
+    public void logBinaryString() {
         info("Composite Binary String: ");
-        nibble = 0;
-        for(i = 0; i < binary_string.length(); i++) {
-            switch (i % 4) {
-                case 0:
-                    if (binary_string.charAt(i) == '1') {
-                        nibble += 8;
-                    }
-                    break;
-                case 1:
-                    if (binary_string.charAt(i) == '1') {
-                        nibble += 4;
-                    }
-                    break;
-                case 2:
-                    if (binary_string.charAt(i) == '1') {
-                        nibble += 2;
-                    }
-                    break;
-                case 3:
-                    if (binary_string.charAt(i) == '1') {
-                        nibble += 1;
-                    }
-                    info(Integer.toHexString(nibble));
-                    nibble = 0;
-                    break;
+        int len = binary_string.length();
+        for (int i = 0; i < len; i += 4) {
+            int nibble = 0;
+            for (int j = i; j < i + 4; j++) {
+                nibble <<= 1;
+                if (j < len && binary_string.charAt(j) == '1') {
+                    nibble |= 1;
+                }
             }
-        }
-
-        if ((binary_string.length() % 4) != 0) {
-            info(Integer.toHexString(nibble));
+            info(Character.forDigit(nibble, 16));
         }
         infoLine();
     }
@@ -2176,7 +2109,7 @@ public class Composite extends Symbol {
     private void cc_c() {
         /* CC-C 2D component - byte compressed PDF417 */
         int length, binloc;
-        int offset, total, j;
+        int total, j;
         int[] mccorrection = new int[520];
         int c1, c2, c3;
         int[] dummy = new int[35];
@@ -2204,38 +2137,9 @@ public class Composite extends Symbol {
         codewords[0] = codewordCount;
 
         /* 796 - we now take care of the Reed Solomon codes */
-        switch (ecc) {
-            case 1:
-                offset = 2;
-                break;
-            case 2:
-                offset = 6;
-                break;
-            case 3:
-                offset = 14;
-                break;
-            case 4:
-                offset = 30;
-                break;
-            case 5:
-                offset = 62;
-                break;
-            case 6:
-                offset = 126;
-                break;
-            case 7:
-                offset = 254;
-                break;
-            case 8:
-                offset = 510;
-                break;
-            default:
-                offset = 0;
-                break;
-        }
-
         info("Composite Codewords: ");
         int k = 1 << (ecc + 1); // error correction codeword count
+        int offset = k - 2;
         for (int i = 0; i < codewordCount; i++) {
             total = (codewords[i] + mccorrection[k - 1]) % 929;
             for (j = k - 1; j > 0; j--) {

@@ -204,6 +204,9 @@ public abstract class Symbol {
      * @param moduleWidth the module width for this symbol
      */
     public void setModuleWidth(int moduleWidth) {
+        if (moduleWidth < 1) {
+            throw new IllegalArgumentException("Invalid module width: " + moduleWidth);
+        }
         this.moduleWidth = moduleWidth;
     }
 

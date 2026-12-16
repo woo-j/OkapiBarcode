@@ -58,13 +58,14 @@ public class Composite extends Symbol {
          */
         CC_A,
         /**
-         * Indicates that the composite symbol uses a MicroPDF417 symbol as the 2D component, starting with a codeword of 920.
+         * Indicates that the composite symbol uses a MicroPDF417 symbol as the 2D component,
+         * starting with a codeword of 920.
          */
         CC_B,
         /**
-         * Indicates that the composite symbol uses a PDF417 symbol as the 2D component, starting with a codeword of 920.
-         * Of the 2D component choices, this one holds the most amount of data. May only be used if the linear component
-         * is {@link LinearEncoding#CODE_128 Code 128}.
+         * Indicates that the composite symbol uses a PDF417 symbol as the 2D component, starting
+         * with a codeword of 920. Of the 2D component choices, this one holds the most amount of
+         * data. May only be used if the linear component is {@link LinearEncoding#CODE_128 Code 128}.
          */
         CC_C
     }
@@ -808,14 +809,22 @@ public class Composite extends Symbol {
         if (symbology == LinearEncoding.CODE_128) {
             linearWidth = linear.symbolWidth;
             if (cc_mode == CompositeMode.CC_C) {
-                /* Width of composite component depends on width of linear component, so recalculate. */
+                // width of composite component depends on width of linear component, so recalculate
                 rowCount = 0;
                 resetPlotElements();
                 encodeInfo.setLength(0);
                 encodeComposite();
             } else {
-                if (linearWidth > symbolWidth) {
-                    top_shift = (linearWidth - symbolWidth) / 2;
+                // Code 128 CC-A or CC-B, see alignment rules in spec Section 12.3.g
+                int modules = linearWidth / moduleWidth;
+                int characters = (modules - 2) / 11;
+                int position = (characters - 9) / 2;
+                position = Math.max(position, 0);
+                int shift = (modules - 3 - (11 * position)) * moduleWidth - symbolWidth;
+                if (shift >= 0) {
+                    top_shift = shift;
+                } else {
+                    bottom_shift = -shift;
                 }
             }
         }

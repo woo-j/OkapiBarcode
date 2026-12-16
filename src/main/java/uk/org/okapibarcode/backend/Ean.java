@@ -180,7 +180,7 @@ public class Ean extends Symbol {
             addOn.fontSize = this.fontSize;
             addOn.humanReadableLocation = (this.humanReadableLocation == NONE ? NONE : TOP);
             addOn.moduleWidth = this.moduleWidth;
-            addOn.defaultHeight = this.defaultHeight + this.guardPatternExtraHeight - 8;
+            addOn.defaultHeight = Math.max(1, this.defaultHeight + this.guardPatternExtraHeight - 8);
             addOn.setContent(content.substring(splitPoint + 1));
             content = content.substring(0, splitPoint);
         }

@@ -78,7 +78,7 @@ public class Code93 extends Symbol {
     private Character startStopDelimiter;
 
     /**
-     * Sets whether or not to show check digits in the human-readable text (defaults to <code>true</code>).
+     * Sets whether or not to show check digits in the human-readable text (defaults to {@code true}).
      *
      * @param showCheckDigits whether or not to show check digits in the human-readable text
      */
@@ -96,7 +96,7 @@ public class Code93 extends Symbol {
     }
 
     /**
-     * Sets an optional start/stop delimiter to be shown in the human-readable text (defaults to <code>null</code>).
+     * Sets an optional start/stop delimiter to be shown in the human-readable text (defaults to {@code null}).
      *
      * @param startStopDelimiter an optional start/stop delimiter to be shown in the human-readable text
      */

@@ -120,15 +120,15 @@ public abstract class Symbol {
 
     /**
      * <p>Sets the type of input data. This setting influences what pre-processing is done on
-     * data before encoding in the symbol. For example: for <code>GS1</code> mode the AI
-     * data will be used to calculate the position of 'FNC1' characters.
+     * data before encoding in the symbol. For example: for {@code GS1} mode the AI data will
+     * be used to calculate the position of 'FNC1' characters.
      *
      * <p>Valid values are:
      *
      * <ul>
-     * <li><code>ECI</code> Extended Channel Interpretations (default)
-     * <li><code>GS1</code> Application Identifier and data pairs in "[AI]DATA" format
-     * <li><code>HIBC</code> Health Industry Bar Code number (without check digit)
+     * <li>{@code ECI}: Extended Channel Interpretations (default)
+     * <li>{@code GS1}: Application Identifier and data pairs in "[AI]DATA" format
+     * <li>{@code HIBC}: Health Industry Bar Code number (without check digit)
      * </ul>
      *
      * @param dataType the type of input data
@@ -150,16 +150,16 @@ public abstract class Symbol {
     }
 
     /**
-     * Returns <code>true</code> if this type of symbology supports GS1 data.
+     * Returns {@code true} if this type of symbology supports GS1 data.
      *
-     * @return <code>true</code> if this type of symbology supports GS1 data
+     * @return {@code true} if this type of symbology supports GS1 data
      */
     public boolean supportsGs1() {
         return false;
     }
 
     /**
-     * If set to <code>true</code>, the symbol is prefixed with a "Reader Initialization"
+     * If set to {@code true}, the symbol is prefixed with a "Reader Initialization"
      * or "Reader Programming" instruction.
      *
      * @param readerInit whether or not to enable reader initialization
@@ -283,7 +283,7 @@ public abstract class Symbol {
     }
 
     /**
-     * <p>Sets the name of the font to use to render the human-readable text (default value is <code>Helvetica</code>).
+     * <p>Sets the name of the font to use to render the human-readable text (default value is {@code Helvetica}).
      * The specified font name needs to be registered via {@link GraphicsEnvironment#registerFont(Font)} if you are
      * using the {@link Java2DRenderer}. In order to set the font without registering the font with the graphics
      * environment when using the {@link Java2DRenderer}, you may need to use {@link #setFont(Font)} instead.
@@ -309,7 +309,7 @@ public abstract class Symbol {
     }
 
     /**
-     * <p>Sets the size of the font to use to render the human-readable text (default value is <code>8</code>).
+     * <p>Sets the size of the font to use to render the human-readable text (default value is {@code 8}).
      *
      * <p>Use this method in combination with {@link #setFontName(String)}.
      *
@@ -443,7 +443,7 @@ public abstract class Symbol {
     /**
      * Returns the ECI mode used by this symbol. The ECI mode is chosen automatically during encoding if
      * the symbol data type has been set to {@link DataType#ECI}, unless an ECI has been set explicitly
-     * via {@link #setEciMode(int)}. If this symbol does not use ECI, this method will return <code>-1</code>.
+     * via {@link #setEciMode(int)}. If this symbol does not use ECI, this method will return {@code -1}.
      *
      * @return the ECI mode used by this symbol
      * @see #eciProcess()
@@ -453,9 +453,9 @@ public abstract class Symbol {
     }
 
     /**
-     * Returns <code>true</code> if this type of symbology supports ECI (Extended Channel Interpretation).
+     * Returns {@code true} if this type of symbology supports ECI (Extended Channel Interpretation).
      *
-     * @return <code>true</code> if this type of symbology supports ECI (Extended Channel Interpretation)
+     * @return {@code true} if this type of symbology supports ECI (Extended Channel Interpretation)
      */
     public boolean supportsEci() {
         return false;
@@ -708,7 +708,7 @@ public abstract class Symbol {
 
     /**
      * Sets whether or not empty content is allowed. Some symbologies may be able to generate empty symbols when no data is
-     * present, though this is not usually desired behavior. The default value is <code>false</code> (no empty content allowed).
+     * present, though this is not usually desired behavior. The default value is {@code false} (no empty content allowed).
      *
      * @param emptyContentAllowed whether or not empty content is allowed
      */
@@ -778,36 +778,36 @@ public abstract class Symbol {
     }
 
     /**
-     * Returns <code>true</code> if this symbology allows the user to embed {@link #FNC1_STRING} directly in the content.
+     * Returns {@code true} if this symbology allows the user to embed {@link #FNC1_STRING} directly in the content.
      *
-     * @return <code>true</code> if this symbology allows the user to embed {@link #FNC1_STRING} directly in the content
+     * @return {@code true} if this symbology allows the user to embed {@link #FNC1_STRING} directly in the content
      */
     protected boolean supportsFnc1() {
         return supportsGs1();
     }
 
     /**
-     * Returns <code>true</code> if this symbology allows the user to embed {@link #FNC2_STRING} directly in the content.
+     * Returns {@code true} if this symbology allows the user to embed {@link #FNC2_STRING} directly in the content.
      *
-     * @return <code>true</code> if this symbology allows the user to embed {@link #FNC2_STRING} directly in the content
+     * @return {@code true} if this symbology allows the user to embed {@link #FNC2_STRING} directly in the content
      */
     protected boolean supportsFnc2() {
         return false;
     }
 
     /**
-     * Returns <code>true</code> if this symbology allows the user to embed {@link #FNC3_STRING} directly in the content.
+     * Returns {@code true} if this symbology allows the user to embed {@link #FNC3_STRING} directly in the content.
      *
-     * @return <code>true</code> if this symbology allows the user to embed {@link #FNC3_STRING} directly in the content
+     * @return {@code true} if this symbology allows the user to embed {@link #FNC3_STRING} directly in the content
      */
     protected boolean supportsFnc3() {
         return false;
     }
 
     /**
-     * Returns <code>true</code> if this symbology allows the user to embed {@link #FNC4_STRING} directly in the content.
+     * Returns {@code true} if this symbology allows the user to embed {@link #FNC4_STRING} directly in the content.
      *
-     * @return <code>true</code> if this symbology allows the user to embed {@link #FNC4_STRING} directly in the content
+     * @return {@code true} if this symbology allows the user to embed {@link #FNC4_STRING} directly in the content
      */
     protected boolean supportsFnc4() {
         return false;

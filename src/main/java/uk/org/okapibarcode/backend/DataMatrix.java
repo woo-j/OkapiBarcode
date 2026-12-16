@@ -274,7 +274,7 @@ public class DataMatrix extends Symbol {
 
     /**
      * Returns the position of this Data Matrix symbol in a series of symbols using structured append.
-     * If this symbol is not part of such a series, this method will return <code>1</code>.
+     * If this symbol is not part of such a series, this method will return {@code 1}.
      *
      * @return the position of this Data Matrix symbol in a series of symbols using structured append
      */
@@ -300,7 +300,7 @@ public class DataMatrix extends Symbol {
     /**
      * Returns the size of the series of Data Matrix symbols using structured append that this symbol
      * is part of. If this symbol is not part of a structured append series, this method will return
-     * <code>1</code>.
+     * {@code 1}.
      *
      * @return size of the series that this symbol is part of
      */
@@ -324,7 +324,7 @@ public class DataMatrix extends Symbol {
     /**
      * Returns the unique file ID of the series of Data Matrix symbols using structured append that this
      * symbol is part of. If this symbol is not part of a structured append series, this method will return
-     * <code>1</code>.
+     * {@code 1}.
      *
      * @return the unique file ID for the series that this symbol is part of
      */

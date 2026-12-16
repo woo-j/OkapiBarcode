@@ -532,7 +532,7 @@ public class Pdf417 extends Symbol {
     }
 
     /**
-     * Sets the default bar height (height of a single row) for this symbol (default value is <code>3</code>).
+     * Sets the default bar height (height of a single row) for this symbol (default value is {@code 3}).
      *
      * @param barHeight the default bar height for this symbol
      */
@@ -658,7 +658,7 @@ public class Pdf417 extends Symbol {
 
     /**
      * Returns the position of this PDF417 symbol in a series of symbols using structured append
-     * (Macro PDF417). If this symbol is not part of such a series, this method will return <code>1</code>.
+     * (Macro PDF417). If this symbol is not part of such a series, this method will return {@code 1}.
      *
      * @return the position of this PDF417 symbol in a series of symbols using structured append
      */
@@ -684,7 +684,7 @@ public class Pdf417 extends Symbol {
     /**
      * Returns the size of the series of PDF417 symbols using structured append (Macro PDF417) that
      * this symbol is part of. If this symbol is not part of a structured append series, this method
-     * will return <code>1</code>.
+     * will return {@code 1}.
      *
      * @return size of the series that this symbol is part of
      */
@@ -709,7 +709,7 @@ public class Pdf417 extends Symbol {
     /**
      * Returns the unique file ID of the series of PDF417 symbols using structured append (Macro PDF417)
      * that this symbol is part of. If this symbol is not part of a structured append series, this method
-     * will return <code>000</code>.
+     * will return {@code 000}.
      *
      * @return the unique file ID for the series that this symbol is part of
      */
@@ -738,7 +738,7 @@ public class Pdf417 extends Symbol {
     /**
      * Returns the optional file name of the series of PDF417 symbols using structured append (Macro PDF417)
      * that this symbol is part of. If this symbol is not part of a structured append series, this method
-     * will return <code>null</code>.
+     * will return {@code null}.
      *
      * @return the optional file name for the series that this symbol is part of
      */
@@ -792,15 +792,15 @@ public class Pdf417 extends Symbol {
     }
 
     /**
-     * <p>If set to <code>false</code> (which is the default value), this symbol is
-     * allowed to optimize compaction modes automatically, based on the data to be
-     * encoded. If set to <code>true</code>, this symbol is forced to use byte
-     * compaction mode instead of optimizing the compaction modes automatically.
+     * <p>If set to {@code false} (which is the default value), this symbol is allowed to optimize
+     * compaction modes automatically, based on the data to be encoded. If set to {@code true},
+     * this symbol is forced to use byte compaction mode instead of optimizing the compaction modes
+     * automatically.
      *
-     * <p><b>NOTE:</b> Forcing the use of byte compaction mode is usually sub-optimal,
-     * and will result in larger symbols than would otherwise be possible. This method
-     * should only be used if your downstream systems <b>require</b> the use of byte
-     * compaction mode, which is <b>not</b> usually the case.
+     * <p><b>NOTE:</b> Forcing the use of byte compaction mode is usually sub-optimal, and will
+     * result in larger symbols than would otherwise be possible. This method should only be used
+     * if your downstream systems <b>require</b> the use of byte compaction mode, which is <b>not</b>
+     * usually the case.
      *
      * @param forceByteCompaction whether or not to force the use of byte compaction mode
      */
@@ -809,9 +809,9 @@ public class Pdf417 extends Symbol {
     }
 
     /**
-     * Returns whether or not this symbol has been forced to use byte compaction mode.
-     * By default, this method returns <code>false</code>, and the symbol is allowed
-     * to optimize compaction modes in whatever way best fits the provided data.
+     * Returns whether or not this symbol has been forced to use byte compaction mode. By default,
+     * this method returns {@code false}, and the symbol is allowed to optimize compaction modes
+     * in whatever way best fits the provided data.
      *
      * @return whether or not this symbol has been forced to use byte compaction mode
      */
@@ -820,11 +820,10 @@ public class Pdf417 extends Symbol {
     }
 
     /**
-     * <p>Sets the binary data to be encoded and triggers encoding. Input data will
-     * be assumed to be of the type set by {@link #setDataType(DataType)}.
+     * <p>Sets the binary data to be encoded and triggers encoding. Input data will be assumed to
+     * be of the type set by {@link #setDataType(DataType)}.
      *
-     * <p>Use {@link #setContent(String)} instead if the data to be encoded is not
-     * binary data.
+     * <p>Use {@link #setContent(String)} instead if the data to be encoded is not binary data.
      *
      * @param data the data to encode
      * @throws OkapiException if no data or data is invalid
@@ -1899,7 +1898,7 @@ public class Pdf417 extends Symbol {
 
     /**
      * Splits up the data into a series of structured append PDF417 symbols which include
-     * segment macro data <code>total</code> and <code>position</code>.
+     * segment macro data {@code total} and {@code position}.
      *
      * @param data     the data to encode
      * @param template the PDF417 symbol template which will be used for all created

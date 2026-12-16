@@ -189,7 +189,7 @@ public class MaxiCode extends Symbol {
 
     /**
      * Returns the position of this MaxiCode symbol in a series of symbols using structured append. If this symbol is not part of
-     * such a series, this method will return <code>1</code>.
+     * such a series, this method will return {@code 1}.
      *
      * @return the position of this MaxiCode symbol in a series of symbols using structured append
      */
@@ -213,7 +213,7 @@ public class MaxiCode extends Symbol {
 
     /**
      * Returns the size of the series of MaxiCode symbols using structured append that this symbol is part of. If this symbol is
-     * not part of a structured append series, this method will return <code>1</code>.
+     * not part of a structured append series, this method will return {@code 1}.
      *
      * @return size of the series that this symbol is part of
      */

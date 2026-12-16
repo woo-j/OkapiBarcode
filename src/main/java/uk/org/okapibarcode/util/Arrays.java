@@ -62,7 +62,7 @@ public final class Arrays {
     }
 
     /**
-     * Returns <code>true</code> if the specified array contains the specified value.
+     * Returns {@code true} if the specified array contains the specified value.
      *
      * @param array the array to check in
      * @param value the value to check for
@@ -78,7 +78,7 @@ public final class Arrays {
     }
 
     /**
-     * Returns <code>true</code> if the specified array contains the specified sub-array at the specified index.
+     * Returns {@code true} if the specified array contains the specified sub-array at the specified index.
      *
      * @param array the array to search in
      * @param searchFor the sub-array to search for

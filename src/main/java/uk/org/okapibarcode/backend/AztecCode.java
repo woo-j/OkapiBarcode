@@ -461,7 +461,7 @@ public class AztecCode extends Symbol {
 
     /**
      * Returns the position of this Aztec Code symbol in a series of symbols using structured append.
-     * If this symbol is not part of such a series, this method will return <code>1</code>.
+     * If this symbol is not part of such a series, this method will return {@code 1}.
      *
      * @return the position of this Aztec Code symbol in a series of symbols using structured append
      */
@@ -487,7 +487,7 @@ public class AztecCode extends Symbol {
     /**
      * Returns the size of the series of Aztec Code symbols using structured append that this symbol
      * is part of. If this symbol is not part of a structured append series, this method will return
-     * <code>1</code>.
+     * {@code 1}.
      *
      * @return size of the series that this symbol is part of
      */
@@ -512,7 +512,7 @@ public class AztecCode extends Symbol {
     /**
      * Returns the unique message ID of the series of Aztec Code symbols using structured append that this
      * symbol is part of. If this symbol is not part of a structured append series, this method will return
-     * <code>null</code>.
+     * {@code null}.
      *
      * @return the unique message ID for the series that this symbol is part of
      */

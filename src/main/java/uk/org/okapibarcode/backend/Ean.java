@@ -113,7 +113,7 @@ public class Ean extends Symbol {
     }
 
     /**
-     * Sets the extra height used for the guard patterns. The default value is <code>5</code>.
+     * Sets the extra height used for the guard patterns. The default value is {@code 5}.
      *
      * @param guardPatternExtraHeight the extra height used for the guard patterns
      */
@@ -143,7 +143,7 @@ public class Ean extends Symbol {
     }
 
     /**
-     * Sets the linkage flag. If set to <code>true</code>, this symbol is part of a composite symbol.
+     * Sets the linkage flag. If set to {@code true}, this symbol is part of a composite symbol.
      *
      * @param linkageFlag the linkage flag
      */

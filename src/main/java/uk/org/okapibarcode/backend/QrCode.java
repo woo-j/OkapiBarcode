@@ -284,15 +284,15 @@ public class QrCode extends Symbol {
     }
 
     /**
-     * <p>If set to <code>false</code> (which is the default value), this symbol is
-     * allowed to optimize compaction modes automatically, based on the data to be
-     * encoded. If set to <code>true</code>, this symbol is forced to use byte
-     * compaction mode instead of optimizing the compaction modes automatically.
+     * <p>If set to {@code false} (which is the default value), this symbol is allowed to optimize
+     * compaction modes automatically, based on the data to be encoded. If set to {@code true},
+     * this symbol is forced to use byte compaction mode instead of optimizing the compaction modes
+     * automatically.
      *
-     * <p><b>NOTE:</b> Forcing the use of byte compaction mode is usually sub-optimal,
-     * and will result in larger symbols than would otherwise be possible. This method
-     * should only be used if your downstream systems <b>require</b> the use of byte
-     * compaction mode, which is <b>not</b> usually the case.
+     * <p><b>NOTE:</b> Forcing the use of byte compaction mode is usually sub-optimal, and will
+     * result in larger symbols than would otherwise be possible. This method should only be used
+     * if your downstream systems <b>require</b> the use of byte compaction mode, which is <b>not</b>
+     * usually the case.
      *
      * @param forceByteCompaction whether or not to force the use of byte compaction mode
      */
@@ -301,9 +301,9 @@ public class QrCode extends Symbol {
     }
 
     /**
-     * Returns whether or not this symbol has been forced to use byte compaction mode.
-     * By default, this method returns <code>false</code>, and the symbol is allowed
-     * to optimize compaction modes in whatever way best fits the provided data.
+     * Returns whether or not this symbol has been forced to use byte compaction mode. By default,
+     * this method returns {@code false}, and the symbol is allowed to optimize compaction modes
+     * in whatever way best fits the provided data.
      *
      * @return whether or not this symbol has been forced to use byte compaction mode
      */

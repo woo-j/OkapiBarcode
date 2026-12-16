@@ -91,7 +91,7 @@ public class Code11 extends Symbol {
     }
 
     /**
-     * Sets an optional start delimiter to be shown in the human-readable text (defaults to <code>null</code>).
+     * Sets an optional start delimiter to be shown in the human-readable text (defaults to {@code null}).
      *
      * @param startDelimiter an optional start delimiter to be shown in the human-readable text
      */
@@ -109,7 +109,7 @@ public class Code11 extends Symbol {
     }
 
     /**
-     * Sets an optional stop delimiter to be shown in the human-readable text (defaults to <code>null</code>).
+     * Sets an optional stop delimiter to be shown in the human-readable text (defaults to {@code null}).
      *
      * @param stopDelimiter an optional stop delimiter to be shown in the human-readable text
      */

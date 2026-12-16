@@ -1222,18 +1222,19 @@ public class Composite extends Symbol {
 
     private boolean cc_binary_string() {
         /* Handles all data encodation from section 5 of ISO/IEC 24723 */
-        int encoding_method, read_posn, d1, d2, value, alpha_pad;
+        int encoding_method, read_posn, d1, d2, value;
         int ai_crop, next_ai_posn, fnc1_latch;
         int group_val;
         int ai90_mode;
         int numeric_value, table3_letter;
+        boolean alpha_pad;
 
         encoding_method = 1;
         read_posn = 0;
         ai_crop = 0;
         next_ai_posn = 0;
         fnc1_latch = 0;
-        alpha_pad = 0;
+        alpha_pad = false;
         ai90_mode = 0;
         ecc = 0;
         value = 0;
@@ -1452,7 +1453,7 @@ public class Composite extends Symbol {
                     }
                     read_posn++;
                 } while (inputData[read_posn - 1] != FNC1 && read_posn < inputData.length);
-                alpha_pad = 1; /* This is overwritten if a general field is encoded */
+                alpha_pad = (inputData[read_posn - 1] != FNC1); // overwritten if a general field is encoded
             }
 
         } // end encodation method "11" (AI 90) handling
@@ -1499,7 +1500,7 @@ public class Composite extends Symbol {
         EncodeMode lastMode = EncodeMode.NUMERIC;
 
         if (generalField.length != 0) {
-            alpha_pad = 0;
+            alpha_pad = false;
             EncodeMode initialMode = (ai90_mode == 1 ? EncodeMode.ALPHA : EncodeMode.NUMERIC);
             EncodeMode[] generalFieldType = DataBarExpanded.getInitialEncodeModes(generalField, 0);
             trailingDigit = DataBarExpanded.applyGeneralFieldRules(generalField, generalFieldType, initialMode); // modifies generalFieldType
@@ -1541,10 +1542,9 @@ public class Composite extends Symbol {
 
         if (binary_string.length() < target_bitsize) {
             /* Now add padding to binary string */
-            if (alpha_pad == 1) {
+            if (alpha_pad) {
                 /* Extra FNC1 character required after Alpha encodation (section 5.2.3) */
                 binary_string.append("11111");
-                alpha_pad = 0;
             }
             if (generalField.length == 0 || lastMode == EncodeMode.NUMERIC) {
                 /* Latch from numeric to alphanumeric */

@@ -1088,7 +1088,7 @@ public class Pdf417 extends Symbol {
         int k, j, longueur, offset;
         int total;
         int LeftRAPStart, CentreRAPStart, RightRAPStart, StartCluster;
-        int LeftRAP, CentreRAP, RightRAP, Cluster, flip, loop;
+        int LeftRAP, CentreRAP, RightRAP, Cluster, loop;
         int[] dummy = new int[5];
         int[] mccorrection = new int[50];
         StringBuilder codebarre = new StringBuilder();
@@ -1261,24 +1261,19 @@ public class Pdf417 extends Symbol {
 
             /* Now codebarre is a mixture of letters and numbers */
 
-            flip = 1;
+            boolean flip = true;
             bin.setLength(0);
             for (loop = 0; loop < codebarre.length(); loop++) {
-                if ((codebarre.charAt(loop) >= '0') && (codebarre.charAt(loop) <= '9')) {
-                    for (k = 0; k < Character.getNumericValue(codebarre.charAt(loop)); k++) {
-                        if (flip == 0) {
-                            bin.append('0');
-                        } else {
-                            bin.append('1');
-                        }
+                char c = codebarre.charAt(loop);
+                if (c >= '0' && c <= '9') {
+                    int max = c - '0';
+                    char c2 = (flip ? '1' : '0');
+                    for (k = 0; k < max; k++) {
+                        bin.append(c2);
                     }
-                    if (flip == 0) {
-                        flip = 1;
-                    } else {
-                        flip = 0;
-                    }
+                    flip = !flip;
                 } else {
-                    bin.append(PDF_TTF[positionOf(codebarre.charAt(loop), BR_SET)]);
+                    bin.append(PDF_TTF[positionOf(c, BR_SET)]);
                 }
             }
 

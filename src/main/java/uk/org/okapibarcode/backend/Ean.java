@@ -313,6 +313,8 @@ public class Ean extends Symbol {
             }
         }
 
+        int firstBar = rectangles.size(); // first non-separator bar
+
         /* Draw the bars in the symbology */
         for (int xBlock = 0; xBlock < pattern[0].length(); xBlock++) {
 
@@ -374,7 +376,7 @@ public class Ean extends Symbol {
         if (addOn != null) {
             int gap = 9;
             int baseX = symbolWidth + scale(gap);
-            Rectangle r1 = rectangles.get(0);
+            Rectangle r1 = rectangles.get(firstBar);
             Rectangle ar1 = addOn.rectangles.get(0);
             int baseY = (int) (r1.y + r1.height - ar1.y - ar1.height);
             for (TextBox t : addOn.getTexts()) {

@@ -1884,11 +1884,6 @@ public class Pdf417 extends Symbol {
             this.mode = mode;
             this.length = length;
         }
-
-        @Override
-        public String toString() {
-            return mode + "x" + length;
-        }
     }
 
     /**
@@ -1968,8 +1963,6 @@ public class Pdf417 extends Symbol {
         target.setQuietZoneHorizontal(template.getQuietZoneHorizontal());
         target.setQuietZoneVertical(template.getQuietZoneVertical());
         target.setReaderInit(template.getReaderInit());
-        target.setDataColumns(template.getDataColumns());
-        target.setRows(template.getRows());
         target.setStructuredAppendFileId(template.getStructuredAppendFileId());
         target.setStructuredAppendFileName(template.getStructuredAppendFileName());
         target.setBarHeight(template.getBarHeight());
@@ -1977,6 +1970,12 @@ public class Pdf417 extends Symbol {
         target.setStructuredAppendIncludeSegmentCount(template.getStructuredAppendIncludeSegmentCount());
         target.setStructuredAppendForced(template.getStructuredAppendForced());
         target.setForceByteCompaction(template.getForceByteCompaction());
+        if (template.getDataColumns() != null) {
+            target.setDataColumns(template.getDataColumns());
+        }
+        if (template.getRows() != null) {
+            target.setRows(template.getRows());
+        }
         if (template.getPreferredEccLevel() != -1) {
             target.setPreferredEccLevel(template.getPreferredEccLevel());
         }

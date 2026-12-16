@@ -93,6 +93,14 @@ class Pdf417AutoStructuredAppendTest {
     }
 
     @Test
+    public void testCreateStructuredAppendSymbolsWithUninitializedTemplate() throws Exception {
+        byte[] bytes = bytes(3_000);
+        Pdf417 template = new Pdf417();
+        List< Pdf417 > symbols = Pdf417.createStructuredAppendSymbols(new String(bytes, ISO_8859_1), template);
+        assertTrue(symbols.size() > 1);
+    }
+
+    @Test
     public void testSingleSymbolHasNoControlBlockByDefault() throws Exception {
 
         List< Pdf417 > symbols = Pdf417.createStructuredAppendSymbols("a test", templateWithMetadata());

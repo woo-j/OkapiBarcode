@@ -833,11 +833,9 @@ public class AztecCode extends Symbol {
                 /* CR LF combination */
                 charmap[i] = 2;
                 typemap[i] = 8; // PUNC
-                if ((i + 1) != maplength) {
-                    for (j = i + 1; j < maplength; j++) {
-                        charmap[j] = charmap[j + 1];
-                        typemap[j] = typemap[j + 1];
-                    }
+                for (j = i + 1; j < maplength; j++) {
+                    charmap[j] = charmap[j + 1];
+                    typemap[j] = typemap[j + 1];
                 }
                 maplength--;
             }
@@ -846,11 +844,9 @@ public class AztecCode extends Symbol {
                 /* . SP combination */
                 charmap[i] = 3;
                 typemap[i] = 8; // PUNC;
-                if ((i + 1) != maplength) {
-                    for (j = i + 1; j < maplength; j++) {
-                        charmap[j] = charmap[j + 1];
-                        typemap[j] = typemap[j + 1];
-                    }
+                for (j = i + 1; j < maplength; j++) {
+                    charmap[j] = charmap[j + 1];
+                    typemap[j] = typemap[j + 1];
                 }
                 maplength--;
             }
@@ -859,11 +855,9 @@ public class AztecCode extends Symbol {
                 /* , SP combination */
                 charmap[i] = 4;
                 typemap[i] = 8; //PUNC;
-                if ((i + 1) != maplength) {
-                    for (j = i + 1; j < maplength; j++) {
-                        charmap[j] = charmap[j + 1];
-                        typemap[j] = typemap[j + 1];
-                    }
+                for (j = i + 1; j < maplength; j++) {
+                    charmap[j] = charmap[j + 1];
+                    typemap[j] = typemap[j + 1];
                 }
                 maplength--;
             }
@@ -872,11 +866,9 @@ public class AztecCode extends Symbol {
                 /* : SP combination */
                 charmap[i] = 5;
                 typemap[i] = 8; //PUNC;
-                if ((i + 1) != maplength) {
-                    for (j = i + 1; j < maplength; j++) {
-                        charmap[j] = charmap[j + 1];
-                        typemap[j] = typemap[j + 1];
-                    }
+                for (j = i + 1; j < maplength; j++) {
+                    charmap[j] = charmap[j + 1];
+                    typemap[j] = typemap[j + 1];
                 }
                 maplength--;
             }
@@ -1719,7 +1711,7 @@ public class AztecCode extends Symbol {
     }
 
     /** Adds error correction data to the specified binary string, which already contains the primary data */
-    private void addErrorCorrection(StringBuilder adjustedString, int codewordSize, int dataBlocks, int eccBlocks) {
+    private static void addErrorCorrection(StringBuilder adjustedString, int codewordSize, int dataBlocks, int eccBlocks) {
 
         int x, poly, startWeight;
 

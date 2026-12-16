@@ -681,6 +681,14 @@ public class Composite extends Symbol {
     }
 
     @Override
+    public void setHumanReadableLocation(HumanReadableLocation humanReadableLocation) {
+        if (humanReadableLocation == HumanReadableLocation.TOP) {
+            throw new IllegalArgumentException("Composite symbols do not allow text above the symbol");
+        }
+        super.setHumanReadableLocation(humanReadableLocation);
+    }
+
+    @Override
     protected void encode() {
 
         ArrayList< Rectangle > combine_rect = new ArrayList<>();

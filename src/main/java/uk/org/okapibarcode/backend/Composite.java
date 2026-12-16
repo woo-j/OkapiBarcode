@@ -916,8 +916,6 @@ public class Composite extends Symbol {
                 break;
         }
 
-        infoLine("Composite Width: ", cc_width);
-
         if (cc_mode == CompositeMode.CC_A && !cc_binary_string()) {
             cc_mode = CompositeMode.CC_B;
         }
@@ -954,6 +952,8 @@ public class Composite extends Symbol {
                 infoLine("Composite Type: CC-C");
                 break;
         }
+
+        infoLine("Composite Width: ", cc_width);
 
         super.plotSymbol();
     }
@@ -1446,19 +1446,6 @@ public class Composite extends Symbol {
 
         } // end encodation method "11" (AI 90) handling
 
-        info("Composite Encodation: ");
-        switch (encoding_method) {
-            case 1:
-                infoLine("0");
-                break;
-            case 2:
-                infoLine("10");
-                break;
-            case 3:
-                infoLine("11");
-                break;
-        }
-
         /* The compressed data field has been processed if appropriate - the
          rest of the data (if any) goes into a general-purpose data compaction field */
 
@@ -1525,6 +1512,8 @@ public class Composite extends Symbol {
             return false;
         }
 
+        info("Composite Encodation: ");
+        infoLine(encoding_method == 1 ? "0" : (encoding_method == 2 ? "10" : "11"));
         infoLine("Composite Binary Length: ", binary_string.length());
         logBinaryString();
 

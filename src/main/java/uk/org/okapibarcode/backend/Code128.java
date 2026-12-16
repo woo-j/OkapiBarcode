@@ -229,10 +229,10 @@ public class Code128 extends Symbol {
         for (i = 0; i < read; i++) {
             if (set[i] == Mode.LATCHC) {
                 cs++;
-                if (inputData[i] >= '0' && inputData[i] <= '9') {
-                    nums++;
-                } else if (inputData[i] == FNC1) {
+                if (inputData[i] == FNC1) {
                     fncs++;
+                } else {
+                    nums++;
                 }
             } else {
                 resolveOddCs(set, i, cs, nums, fncs);
@@ -263,7 +263,7 @@ public class Code128 extends Symbol {
         FMode[] fset = new FMode[sourcelen + 1];
         for (i = 0; i < sourcelen; i++) {
             int ch = inputData[i];
-            if (ch >= 128 && ch != FNC1 && ch != FNC2 && ch != FNC3 && ch != FNC4) {
+            if (ch >= 128) {
                 fset[i] = FMode.SHIFTF;
             } else {
                 fset[i] = FMode.LATCHN;

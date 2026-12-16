@@ -1334,16 +1334,19 @@ public class Composite extends Symbol {
 
                 next_ai_posn = 2 + ninety.length;
 
-                if (next_ai_posn < inputData.length && inputData[next_ai_posn] == FNC1) {
-                    /* There are more AIs afterwards */
-                    if (next_ai_posn + 2 < inputData.length && inputData[next_ai_posn + 1] == '2' && inputData[next_ai_posn + 2] == '1') {
-                        /* AI 21 follows */
-                        ai_crop = 1;
-                    }
-                    if (next_ai_posn + 4 < inputData.length && inputData[next_ai_posn + 1] == '8' && inputData[next_ai_posn + 2] == '0' && inputData[next_ai_posn + 3] == '0' && inputData[next_ai_posn + 4] == '4') {
-                        /* AI 8004 follows */
-                        ai_crop = 2;
-                    }
+                if (next_ai_posn + 2 < inputData.length &&
+                    inputData[next_ai_posn + 1] == '2' &&
+                    inputData[next_ai_posn + 2] == '1') {
+                    /* AI 21 follows */
+                    ai_crop = 1;
+                }
+                else if (next_ai_posn + 4 < inputData.length &&
+                    inputData[next_ai_posn + 1] == '8' &&
+                    inputData[next_ai_posn + 2] == '0' &&
+                    inputData[next_ai_posn + 3] == '0' &&
+                    inputData[next_ai_posn + 4] == '4') {
+                    /* AI 8004 follows */
+                    ai_crop = 2;
                 }
 
                 switch (ai_crop) {
@@ -1516,7 +1519,8 @@ public class Composite extends Symbol {
         return true;
     }
 
-    public void logBinaryString() {
+    private void logBinaryString() {
+        /* Display binary string as hexadecimal */
         info("Composite Binary String: ");
         int len = binary_string.length();
         for (int i = 0; i < len; i += 4) {
@@ -1540,7 +1544,7 @@ public class Composite extends Symbol {
         int LeftRAPStart, RightRAPStart, CentreRAPStart, StartCluster;
         int LeftRAP, RightRAP, CentreRAP, Cluster;
         int[] dummy = new int[5];
-        int flip, loop;
+        int loop;
         StringBuilder codebarre = new StringBuilder();
         StringBuilder bin = new StringBuilder();
         StringBuilder local_source; /* A copy of source but with padding zeroes to make 208 bits */
@@ -1733,24 +1737,19 @@ public class Composite extends Symbol {
 
             /* Now codebarre is a mixture of letters and numbers */
 
-            flip = 1;
+            boolean flip = true;
             bin.setLength(0);
             for (loop = 0; loop < codebarre.length(); loop++) {
-                if ((codebarre.charAt(loop) >= '0') && (codebarre.charAt(loop) <= '9')) {
-                    for (k = 0; k < codebarre.charAt(loop) - '0'; k++) {
-                        if (flip == 0) {
-                            bin.append('0');
-                        } else {
-                            bin.append('1');
-                        }
+                char c = codebarre.charAt(loop);
+                if (c >= '0' && c <= '9') {
+                    int max = c - '0';
+                    char c2 = (flip ? '1' : '0');
+                    for (k = 0; k < max; k++) {
+                        bin.append(c2);
                     }
-                    if (flip == 0) {
-                        flip = 1;
-                    } else {
-                        flip = 0;
-                    }
+                    flip = !flip;
                 } else {
-                    bin.append(PDF_TTF[positionOf(codebarre.charAt(loop), BR_SET)]);
+                    bin.append(PDF_TTF[positionOf(c, BR_SET)]);
                 }
             }
 
@@ -1821,7 +1820,7 @@ public class Composite extends Symbol {
                 codewords[cwNdx + i] %= 928;
             }
         }
-        return (cwLng);
+        return cwLng;
     }
 
     /* gets bit in bitString at bitPos */
@@ -1843,7 +1842,7 @@ public class Composite extends Symbol {
         StringBuilder codebarre = new StringBuilder();
         StringBuilder bin = new StringBuilder();
         int variant, LeftRAPStart, CentreRAPStart, RightRAPStart, StartCluster;
-        int LeftRAP, CentreRAP, RightRAP, Cluster, flip, loop;
+        int LeftRAP, CentreRAP, RightRAP, Cluster, loop;
         int option_2, rows;
         inputData = new int[(binary_string.length() / 8) + 3];
 
@@ -2060,24 +2059,19 @@ public class Composite extends Symbol {
 
             /* Now codebarre is a mixture of letters and numbers */
 
-            flip = 1;
+            boolean flip = true;
             bin.setLength(0);
             for (loop = 0; loop < codebarre.length(); loop++) {
-                if ((codebarre.charAt(loop) >= '0') && (codebarre.charAt(loop) <= '9')) {
-                    for (k = 0; k < codebarre.charAt(loop) - '0'; k++) {
-                        if (flip == 0) {
-                            bin.append('0');
-                        } else {
-                            bin.append('1');
-                        }
+                char c = codebarre.charAt(loop);
+                if (c >= '0' && c <= '9') {
+                    int max = c - '0';
+                    char c2 = (flip ? '1' : '0');
+                    for (k = 0; k < max; k++) {
+                        bin.append(c2);
                     }
-                    if (flip == 0) {
-                        flip = 1;
-                    } else {
-                        flip = 0;
-                    }
+                    flip = !flip;
                 } else {
-                    bin.append(PDF_TTF[positionOf(codebarre.charAt(loop), BR_SET)]);
+                    bin.append(PDF_TTF[positionOf(c, BR_SET)]);
                 }
             }
 

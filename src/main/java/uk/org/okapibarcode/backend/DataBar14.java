@@ -224,59 +224,49 @@ public class DataBar14 extends Symbol {
         infoLine();
 
         /* Calculate odd and even subset values */
-        if (data_character[0] >= 0 && data_character[0] <= 160) {
+        int dc0 = data_character[0];
+        if (dc0 <= 160) {
             data_group[0] = 0;
-        }
-        if (data_character[0] >= 161 && data_character[0] <= 960) {
+        } else if (dc0 <= 960) {
             data_group[0] = 1;
-        }
-        if (data_character[0] >= 961 && data_character[0] <= 2014) {
+        } else if (dc0 <= 2014) {
             data_group[0] = 2;
-        }
-        if (data_character[0] >= 2015 && data_character[0] <= 2714) {
+        } else if (dc0 <= 2714) {
             data_group[0] = 3;
-        }
-        if (data_character[0] >= 2715 && data_character[0] <= 2840) {
+        } else {
             data_group[0] = 4;
         }
-        if (data_character[1] >= 0 && data_character[1] <= 335) {
+        int dc1 = data_character[1];
+        if (dc1 <= 335) {
             data_group[1] = 5;
-        }
-        if (data_character[1] >= 336 && data_character[1] <= 1035) {
+        } else if (dc1 <= 1035) {
             data_group[1] = 6;
-        }
-        if (data_character[1] >= 1036 && data_character[1] <= 1515) {
+        } else if (dc1 <= 1515) {
             data_group[1] = 7;
-        }
-        if (data_character[1] >= 1516 && data_character[1] <= 1596) {
+        } else {
             data_group[1] = 8;
         }
-        if (data_character[3] >= 0 && data_character[3] <= 335) {
-            data_group[3] = 5;
-        }
-        if (data_character[3] >= 336 && data_character[3] <= 1035) {
-            data_group[3] = 6;
-        }
-        if (data_character[3] >= 1036 && data_character[3] <= 1515) {
-            data_group[3] = 7;
-        }
-        if (data_character[3] >= 1516 && data_character[3] <= 1596) {
-            data_group[3] = 8;
-        }
-        if (data_character[2] >= 0 && data_character[2] <= 160) {
+        int dc2 = data_character[2];
+        if (dc2 <= 160) {
             data_group[2] = 0;
-        }
-        if (data_character[2] >= 161 && data_character[2] <= 960) {
+        } else if (dc2 <= 960) {
             data_group[2] = 1;
-        }
-        if (data_character[2] >= 961 && data_character[2] <= 2014) {
+        } else if (dc2 <= 2014) {
             data_group[2] = 2;
-        }
-        if (data_character[2] >= 2015 && data_character[2] <= 2714) {
+        } else if (dc2 <= 2714) {
             data_group[2] = 3;
-        }
-        if (data_character[2] >= 2715 && data_character[2] <= 2840) {
+        } else {
             data_group[2] = 4;
+        }
+        int dc3 = data_character[3];
+        if (dc3 <= 335) {
+            data_group[3] = 5;
+        } else if (dc3 <= 1035) {
+            data_group[3] = 6;
+        } else if (dc3 <= 1515) {
+            data_group[3] = 7;
+        } else {
+            data_group[3] = 8;
         }
 
         v_odd[0] = (data_character[0] - G_SUM_TABLE[data_group[0]]) / T_TABLE[data_group[0]];

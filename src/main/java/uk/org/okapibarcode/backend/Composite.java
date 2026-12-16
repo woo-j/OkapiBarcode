@@ -510,7 +510,7 @@ public class Composite extends Symbol {
     private CompositeMode cc_mode;
     private int target_bitsize;
     private int remainder;
-    private int linearWidth; // width of Code 128 linear
+    private int linearWidth; // width of Code 128 linear, in modules
 
     public Composite() {
         inputDataType = Symbol.DataType.GS1;
@@ -685,8 +685,8 @@ public class Composite extends Symbol {
 
         ArrayList< Rectangle > combine_rect = new ArrayList<>();
         ArrayList< TextBox > combine_txt = new ArrayList<>();
-        int top_shift = 0; // 2D component x-coordinate shift
-        int bottom_shift = 0; // linear component x-coordinate shift
+        int top_shift = 0; // 2D component x-coordinate shift, in modules
+        int bottom_shift = 0; // linear component x-coordinate shift, in modules
         linearWidth = 0;
 
         if (linearContent == null || linearContent.isEmpty()) {
@@ -807,7 +807,7 @@ public class Composite extends Symbol {
         linear.setContent(linearContent);
 
         if (symbology == LinearEncoding.CODE_128) {
-            linearWidth = linear.symbolWidth;
+            linearWidth = linear.symbolWidth / linear.moduleWidth;
             if (cc_mode == CompositeMode.CC_C) {
                 // width of composite component depends on width of linear component, so recalculate
                 rowCount = 0;
@@ -816,11 +816,11 @@ public class Composite extends Symbol {
                 encodeComposite();
             } else {
                 // Code 128 CC-A or CC-B, see alignment rules in spec Section 12.3.g
-                int modules = linearWidth / moduleWidth;
-                int characters = (modules - 2) / 11;
+                int characters = (linearWidth - 2) / 11;
                 int position = (characters - 9) / 2;
                 position = Math.max(position, 0);
-                int shift = (modules - 3 - (11 * position)) * moduleWidth - symbolWidth;
+                int modules2d = symbolWidth / moduleWidth;
+                int shift = linearWidth - 3 - (11 * position) - modules2d;
                 if (shift >= 0) {
                     top_shift = shift;
                 } else {
@@ -830,7 +830,7 @@ public class Composite extends Symbol {
         }
 
         for (Rectangle orig : rectangles) {
-            combine_rect.add(new Rectangle(orig.x + top_shift, orig.y, orig.width, orig.height));
+            combine_rect.add(new Rectangle(orig.x + (top_shift * moduleWidth), orig.y, orig.width, orig.height));
         }
 
         int extraSepHeight = separatorHeight - 1;
@@ -840,12 +840,12 @@ public class Composite extends Symbol {
 
         for (Rectangle orig : linear.rectangles) {
             double h = orig.height + (extraSepHeight > 0 && orig.height == 1 ? extraSepHeight : 0);
-            double y = orig.y +      (extraSepHeight > 0 && orig.height != 1 ? extraSepHeight : 0);
-            combine_rect.add(new Rectangle(orig.x + bottom_shift, y + symbolHeight, orig.width, h));
+            double y = orig.y      + (extraSepHeight > 0 && orig.height != 1 ? extraSepHeight : 0);
+            combine_rect.add(new Rectangle(orig.x + (bottom_shift * moduleWidth), y + symbolHeight, orig.width, h));
         }
 
         for (TextBox orig : linear.texts) {
-            combine_txt.add(new TextBox(orig.x + bottom_shift, orig.y + symbolHeight + extraSepHeight, orig.width, orig.text, humanReadableAlignment));
+            combine_txt.add(new TextBox(orig.x + (bottom_shift * moduleWidth), orig.y + symbolHeight + extraSepHeight, orig.width, orig.text, humanReadableAlignment));
         }
 
         int max_x = 0;

@@ -19,6 +19,8 @@ package uk.org.okapibarcode.backend;
 import static uk.org.okapibarcode.util.Arrays.positionOf;
 
 import java.util.Arrays;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * <p>Implements Data Matrix ECC 200 bar code symbology According to ISO/IEC 16022:2006.
@@ -129,6 +131,8 @@ public class DataMatrix extends Symbol {
 
     private static final int DM_SIZES_COUNT = MATRIX_H.length;
 
+    private static final Map< Integer, short[] > PLACEMENTS = new ConcurrentHashMap<>();
+
     // user-specified values and settings
 
     private ForceMode forceMode = ForceMode.NONE;
@@ -142,8 +146,8 @@ public class DataMatrix extends Symbol {
     // internal state calculated during encoding
 
     private int actualSize = -1;
-    private int[] target = new int[2200]; // codewords
-    private boolean[] binary = new boolean[2200]; // base 256?
+    private int[] target; // codewords
+    private boolean[] binary; // base 256?
     private int binary_length;
     private Mode last_mode;
     private int process_p;
@@ -445,13 +449,6 @@ public class DataMatrix extends Symbol {
             symbolsize = optionsize;
         }
 
-        // Now that we know the symbol size we can handle the remaining data in the process buffer.
-        int symbolsLeft = MATRIX_BYTES[symbolsize] - binlen;
-        binlen = encodeRemainder(symbolsLeft, binlen);
-        if (binlen > MATRIX_BYTES[symbolsize]) {
-            throw new OkapiInternalException("Input unexpectedly too long to fit in the selected symbol size");
-        }
-
         int H = MATRIX_H[symbolsize];   // full symbol size (height)
         int W = MATRIX_W[symbolsize];   // full symbol size (width)
         int FH = MATRIX_FH[symbolsize]; // data region size (height)
@@ -460,6 +457,16 @@ public class DataMatrix extends Symbol {
         int error = MATRIX_ECC[symbolsize];   // total error correction codeword capacity
         int datablock = MATRIX_DATA_BLOCK[symbolsize]; // RS block data codeword capacity
         int rsblock = MATRIX_RS_BLOCK[symbolsize];     // RS block error correction codeword capacity
+
+        // Now that we know the symbol size make sure there is enough space for all of the codewords.
+        ensureCapacity(bytes + error);
+
+        // Now that we know the symbol size we can handle the remaining data in the process buffer.
+        int symbolsLeft = bytes - binlen;
+        binlen = encodeRemainder(symbolsLeft, binlen);
+        if (binlen > bytes) {
+            throw new OkapiInternalException("Input unexpectedly too long to fit in the selected symbol size");
+        }
 
         int taillength = bytes - binlen;
         if (taillength != 0) {
@@ -479,7 +486,7 @@ public class DataMatrix extends Symbol {
 
         int NC = W - 2 * (W / FW); // number of data columns (i.e. excluding the 2 borders per region)
         int NR = H - 2 * (H / FH); // number of data rows (i.e. excluding the 2 borders per region)
-        short[] places = placeData(NR, NC);
+        short[] places = PLACEMENTS.computeIfAbsent(symbolsize, size -> placeData(NR, NC));
         boolean[] row = new boolean[W];
         StringBuilder pat = new StringBuilder(W);
         for (int y = 0; y < H; y++) {
@@ -542,6 +549,10 @@ public class DataMatrix extends Symbol {
             process_buffer[i] = 0;
         }
         binary_length = 0;
+
+        int initialCapacity = Math.min(32 + (2 * inputlen), 2200);
+        target = new int[initialCapacity];
+        binary = new boolean[initialCapacity];
 
         /* step (a) */
         current_mode = Mode.DM_ASCII;
@@ -665,6 +676,7 @@ public class DataMatrix extends Symbol {
 
         while (sp < inputlen) {
 
+            ensureCapacity(tp + 8);
             current_mode = next_mode;
 
             /* step (b) - ASCII encodation */
@@ -1045,8 +1057,8 @@ public class DataMatrix extends Symbol {
             if (binary[i]) {
                 if (i == 0 || !binary[i - 1]) {
                     /* start of binary data */
+                    ensureCapacity(tp + 2);
                     int binary_count; /* length of b256 data */
-
                     for (binary_count = 0; binary_count + i < tp && binary[binary_count + i];
                             binary_count++);
 
@@ -1081,6 +1093,14 @@ public class DataMatrix extends Symbol {
 
         last_mode = current_mode;
         return tp;
+    }
+
+    private void ensureCapacity(int capacity) {
+        if (capacity > target.length) {
+            int newCapacity = Math.max(capacity, 2 * target.length);
+            target = Arrays.copyOf(target, newCapacity);
+            binary = Arrays.copyOf(binary, newCapacity);
+        }
     }
 
     private int encodeRemainder(int symbols_left, int tp) {
@@ -1508,7 +1528,7 @@ public class DataMatrix extends Symbol {
         return retval;
     }
 
-    private boolean isX12(int source) {
+    private static boolean isX12(int source) {
         return source == 13 ||
                source == 42 ||
                source == 62 ||
@@ -1520,17 +1540,16 @@ public class DataMatrix extends Symbol {
     private void calculateErrorCorrection(int bytes, int datablock, int rsblock, boolean skew) {
         // calculate and append ECC code, and if necessary interleave
         ReedSolomon rs = ReedSolomon.get(0x12d, rsblock, 1, true);
-        int blocks = (bytes + 2) / datablock, b;
-        int n, p;
-        int[] buf = new int[256];
-        for (b = 0; b < blocks; b++) {
-            p = 0;
-            for (n = b; n < bytes; n += blocks) {
+        int blocks = (bytes + 2) / datablock;
+        int[] buf = new int[datablock];
+        for (int b = 0; b < blocks; b++) {
+            int p = 0;
+            for (int n = b; n < bytes; n += blocks) {
                 buf[p++] = target[n];
             }
             int[] ecc = rs.encode(p, buf);
             p = rsblock - 1; // comes back reversed
-            for (n = b; n < rsblock * blocks; n += blocks) {
+            for (int n = b; n < rsblock * blocks; n += blocks) {
                 if (skew) {
                     /* Rotate ECC data to make 144x144 size symbols acceptable */
                     /* See http://groups.google.com/group/postscriptbarcode/msg/5ae8fda7757477da */
@@ -1556,9 +1575,7 @@ public class DataMatrix extends Symbol {
     }
 
     private void insertValueAt(int posn, int streamlen, char newbit) {
-        int i;
-
-        for (i = streamlen; i > posn; i--) {
+        for (int i = streamlen; i > posn; i--) {
             target[i] = target[i - 1];
         }
         target[posn] = newbit;

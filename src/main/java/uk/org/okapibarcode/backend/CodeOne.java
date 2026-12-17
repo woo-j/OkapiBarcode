@@ -1813,11 +1813,11 @@ public class CodeOne extends Symbol {
     private boolean preferEdi(int sourcelen, int position) {
         int i;
 
-        for (i = position; isEdiEncodable(inputData[position + i])
-                && ((position + i) < sourcelen); i++);
+        for (i = 0; ((position + i) < sourcelen)
+                && isEdiEncodable(inputData[position + i]); i++);
 
-        if ((position + i) == sourcelen) {
-            /* Reached end of input */
+        if ((i == 0) || ((position + i) == sourcelen)) {
+            /* No EDI characters found, or reached end of input */
             return false;
         }
 

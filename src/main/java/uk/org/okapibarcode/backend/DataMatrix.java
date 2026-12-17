@@ -414,7 +414,7 @@ public class DataMatrix extends Symbol {
             required++;
         }
 
-        int calcsize = DM_SIZES_COUNT - 1;
+        int calcsize = DM_SIZES_COUNT;
         for (int i = DM_SIZES_COUNT - 1; i > -1; i--) {
             if (MATRIX_BYTES[i] >= required) {
                 calcsize = i;
@@ -437,7 +437,10 @@ public class DataMatrix extends Symbol {
                 }
             }
             if (calcsize >= DM_SIZES_COUNT) {
-                throw new OkapiInputException("Input too long to fit in any of the available symbol sizes");
+                String msg = forceMode == ForceMode.NONE ?   "Input too long to fit any Data Matrix symbol" :
+                             forceMode == ForceMode.SQUARE ? "Input too long to fit any square Data Matrix symbol" :
+                                                             "Input too long to fit any rectangular Data Matrix symbol";
+                throw new OkapiInputException(msg);
             }
             symbolsize = calcsize;
         } else {

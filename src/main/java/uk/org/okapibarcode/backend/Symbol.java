@@ -31,10 +31,8 @@ import java.awt.GraphicsEnvironment;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 
 import uk.org.okapibarcode.graphics.Circle;
@@ -45,6 +43,7 @@ import uk.org.okapibarcode.graphics.TextBox;
 import uk.org.okapibarcode.output.Java2DRenderer;
 import uk.org.okapibarcode.util.EciMode;
 import uk.org.okapibarcode.util.Gs1;
+import uk.org.okapibarcode.util.RectangleIndex;
 
 /**
  * Generic barcode symbology base class.
@@ -116,7 +115,7 @@ public abstract class Symbol {
     protected ArrayList< Hexagon > hexagons = new ArrayList<>();     // note positions do not account for quiet zones (handled in renderers)
     protected ArrayList< Circle > target = new ArrayList<>();        // note positions do not account for quiet zones (handled in renderers)
     protected ArrayList< Rectangle > rectangles = new ArrayList<>(); // note positions do not account for quiet zones (handled in renderers)
-    protected Map< Double, Rectangle > prevRectangles = new HashMap<>(); // x-position -> last seen rectangle at that position (optimization)
+    protected RectangleIndex prevRectangles = new RectangleIndex();  // x-position -> last seen rectangle at that position (optimization)
 
     /**
      * <p>Sets the type of input data. This setting influences what pre-processing is done on
@@ -530,7 +529,7 @@ public abstract class Symbol {
         } else {
             Rectangle rect = new Rectangle(x, y, w, h);
             rectangles.add(rect);
-            prevRectangles.put(rect.x, rect);
+            prevRectangles.put(rect);
         }
     }
 
@@ -557,7 +556,7 @@ public abstract class Symbol {
             prev.height += rect.height;
         } else {
             rectangles.add(rect);
-            prevRectangles.put(rect.x, rect);
+            prevRectangles.put(rect);
         }
     }
 

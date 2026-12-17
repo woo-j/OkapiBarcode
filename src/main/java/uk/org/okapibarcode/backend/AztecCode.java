@@ -695,8 +695,10 @@ public class AztecCode extends Symbol {
             rowHeight = new int[rowCount];
             rowHeight[0] = defaultHeight;
             pattern = new String[rowCount];
+            StringBuilder bin = new StringBuilder(27);
+            StringBuilder pat = new StringBuilder(27);
             for (int y = AZTEC_COMPACT_OFFSET[layers - 1]; y < (27 - AZTEC_COMPACT_OFFSET[layers - 1]); y++) {
-                StringBuilder bin = new StringBuilder(27);
+                bin.setLength(0);
                 for (int x = AZTEC_COMPACT_OFFSET[layers - 1]; x < (27 - AZTEC_COMPACT_OFFSET[layers - 1]); x++) {
                     int j = COMPACT_AZTEC_MAP[(y * 27) + x];
                     if (j == 0) {
@@ -718,7 +720,7 @@ public class AztecCode extends Symbol {
                     }
                 }
                 rowHeight[y - AZTEC_COMPACT_OFFSET[layers - 1]] = moduleWidth;
-                pattern[y - AZTEC_COMPACT_OFFSET[layers - 1]] = bin2pat(bin);
+                pattern[y - AZTEC_COMPACT_OFFSET[layers - 1]] = bin2pat(bin, pat);
             }
 
         } else {
@@ -728,8 +730,10 @@ public class AztecCode extends Symbol {
             rowHeight = new int[rowCount];
             rowHeight[0] = defaultHeight;
             pattern = new String[rowCount];
+            StringBuilder bin = new StringBuilder(151);
+            StringBuilder pat = new StringBuilder(151);
             for (int y = AZTEC_OFFSET[layers - 1]; y < (151 - AZTEC_OFFSET[layers - 1]); y++) {
-                StringBuilder bin = new StringBuilder(151);
+                bin.setLength(0);
                 for (int x = AZTEC_OFFSET[layers - 1]; x < (151 - AZTEC_OFFSET[layers - 1]); x++) {
                     int j = AZTEC_MAP[x][y];
                     if (j == 1) {
@@ -751,7 +755,7 @@ public class AztecCode extends Symbol {
                     }
                 }
                 rowHeight[y - AZTEC_OFFSET[layers - 1]] = moduleWidth;
-                pattern[y - AZTEC_OFFSET[layers - 1]] = bin2pat(bin);
+                pattern[y - AZTEC_OFFSET[layers - 1]] = bin2pat(bin, pat);
             }
         }
     }

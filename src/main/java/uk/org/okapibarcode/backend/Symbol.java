@@ -625,10 +625,22 @@ public abstract class Symbol {
      * @return the corresponding pattern string
      */
     protected static String bin2pat(CharSequence bin) {
+        return bin2pat(bin, new StringBuilder(bin.length()));
+    }
+
+    /**
+     * Converts the specified binary string into a pattern string, which encodes the
+     * sizes of alternating bars and spaces.
+     *
+     * @param bin the binary string
+     * @param pat the string builder to use as a scratch pad
+     * @return the corresponding pattern string
+     */
+    protected static String bin2pat(CharSequence bin, StringBuilder pat) {
 
         int len = 0;
         char prev = '1';
-        StringBuilder pat = new StringBuilder(bin.length());
+        pat.setLength(0); // reset
 
         for (int i = 0; i < bin.length(); i++) {
             char val = bin.charAt(i);

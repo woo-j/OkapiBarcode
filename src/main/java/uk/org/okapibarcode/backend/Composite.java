@@ -487,6 +487,8 @@ public class Composite extends Symbol {
         0, 3, 6, 0, 6, 0, 0, 0, 3, 6, 0, 6, 6, 0, 0, 6, 0, 0, 0, 0, 6, 6, 0, 3, 0, 0, 6, 0, 0, 0, 0, 6, 6, 0
     };
 
+    private static final int[][] PWR928 = init928();
+
     // user-specified values and settings
 
     private LinearEncoding symbology = LinearEncoding.CODE_128;
@@ -502,8 +504,7 @@ public class Composite extends Symbol {
     private StringBuilder binary_string;
     private int ecc;
     private int cc_width;
-    private int[][] pwr928 = new int[69][7];
-    private int[] codewords = new int[900];
+    private int[] codewords;
     private int codewordCount;
     private int[] bitStr = new int[13];
     private int[] inputData;
@@ -691,8 +692,6 @@ public class Composite extends Symbol {
     @Override
     protected void encode() {
 
-        ArrayList< Rectangle > combine_rect = new ArrayList<>();
-        ArrayList< TextBox > combine_txt = new ArrayList<>();
         int top_shift = 0; // 2D component x-coordinate shift, in modules
         int bottom_shift = 0; // linear component x-coordinate shift, in modules
         linearWidth = 0;
@@ -837,8 +836,12 @@ public class Composite extends Symbol {
             }
         }
 
+        ArrayList< Rectangle > combine_rect = new ArrayList<>(rectangles.size() + linear.rectangles.size());
+        ArrayList< TextBox > combine_txt = new ArrayList<>(linear.texts.size());
+
         for (Rectangle orig : rectangles) {
-            combine_rect.add(new Rectangle(orig.x + (top_shift * moduleWidth), orig.y, orig.width, orig.height));
+            Rectangle shifted = (top_shift == 0 ? orig : new Rectangle(orig.x + (top_shift * moduleWidth), orig.y, orig.width, orig.height));
+            combine_rect.add(shifted);
         }
 
         int extraSepHeight = separatorHeight - 1;
@@ -953,6 +956,12 @@ public class Composite extends Symbol {
             if (!cc_binary_string()) {
                 throw OkapiInputException.inputTooLong();
             }
+        }
+
+        if (cc_mode == CompositeMode.CC_C && linearWidth == 0) {
+            /* This is the first of two passes; we can skip the actual encodation and plotting below, */
+            /* which will be performed in the second pass, once the CC-C width is truly known */
+            return;
         }
 
         switch (cc_mode) { /* Note that ecc_level is only relevant to CC-C */
@@ -1582,15 +1591,13 @@ public class Composite extends Symbol {
         int loop;
         StringBuilder codebarre = new StringBuilder();
         StringBuilder bin = new StringBuilder();
+        StringBuilder pat = new StringBuilder();
         StringBuilder local_source; /* A copy of source but with padding zeroes to make 208 bits */
 
         variant = 0;
-
+        codewords = new int[28];
         for (i = 0; i < 13; i++) {
             bitStr[i] = 0;
-        }
-        for (i = 0; i < 28; i++) {
-            codewords[i] = 0;
         }
 
         local_source = new StringBuilder(208);
@@ -1609,7 +1616,6 @@ public class Composite extends Symbol {
             }
         }
 
-        init928();
         /* encode codewords from bitStr */
         cwCnt = encode928(binary_string.length());
 
@@ -1789,7 +1795,7 @@ public class Composite extends Symbol {
             }
 
             rowHeight[i] = 2;
-            pattern[i] = bin2pat(bin);
+            pattern[i] = bin2pat(bin, pat);
 
             /* Set up RAPs and Cluster for next row */
             LeftRAP++;
@@ -1813,9 +1819,10 @@ public class Composite extends Symbol {
     }
 
     /* initialize pwr928 encoding table */
-    private void init928() {
+    private static int[][] init928() {
         int i, j, v;
         int[] cw = new int[7];
+        int[][] pwr928 = new int[69][7];
         cw[6] = 1;
         for (i = 5; i >= 0; i--) {
             cw[i] = 0;
@@ -1831,6 +1838,7 @@ public class Composite extends Symbol {
             }
             pwr928[j][0] = cw[0] = (2 * cw[0]) + (v / 928);
         }
+        return pwr928;
     }
 
     /* converts bit string to base 928 values, codewords[0] is highest order */
@@ -1845,7 +1853,7 @@ public class Composite extends Symbol {
             for (i = 0; i < bitCnt; i++) {
                 if (getBit(b + bitCnt - i - 1)) {
                     for (j = 0; j < cwCnt; j++) {
-                        codewords[cwNdx + j] += pwr928[i][j + 7 - cwCnt];
+                        codewords[cwNdx + j] += PWR928[i][j + 7 - cwCnt];
                     }
                 }
             }
@@ -1871,11 +1879,11 @@ public class Composite extends Symbol {
         /* CC-B 2D component */
         int length, i, binloc;
         int k, j, longueur, offset;
-        int[] mccorrection = new int[50];
         int total;
         int[] dummy = new int[5];
         StringBuilder codebarre = new StringBuilder();
         StringBuilder bin = new StringBuilder();
+        StringBuilder pat = new StringBuilder();
         int variant, LeftRAPStart, CentreRAPStart, RightRAPStart, StartCluster;
         int LeftRAP, CentreRAP, RightRAP, Cluster, loop;
         int option_2, rows;
@@ -1893,6 +1901,7 @@ public class Composite extends Symbol {
             }
         }
 
+        codewords = new int[176];
         codewordCount = 0;
 
         /* "the CC-B component shall have codeword 920 in the first symbol character position" (section 9a) */
@@ -2007,10 +2016,8 @@ public class Composite extends Symbol {
         }
 
         /* Reed-Solomon error correction */
+        int[] mccorrection = new int[k];
         longueur = codewordCount;
-        for (loop = 0; loop < 50; loop++) {
-            mccorrection[loop] = 0;
-        }
         total = 0;
         info("Composite Codewords: ");
         for (i = 0; i < longueur; i++) {
@@ -2110,7 +2117,7 @@ public class Composite extends Symbol {
                 }
             }
 
-            pattern[i] = bin2pat(bin);
+            pattern[i] = bin2pat(bin, pat);
             rowHeight[i] = 2;
 
             /* Set up RAPs and Cluster for next row */
@@ -2139,11 +2146,11 @@ public class Composite extends Symbol {
         /* CC-C 2D component - byte compressed PDF417 */
         int length, binloc;
         int total, j;
-        int[] mccorrection = new int[520];
         int c1, c2, c3;
         int[] dummy = new int[35];
         StringBuilder codebarre = new StringBuilder();
         StringBuilder bin = new StringBuilder();
+        StringBuilder pat = new StringBuilder();
         inputData = new int[(binary_string.length() / 8) + 4];
 
         length = binary_string.length() / 8;
@@ -2159,6 +2166,7 @@ public class Composite extends Symbol {
         }
 
         codewordCount = 0;
+        codewords = new int[900];
         codewords[codewordCount++] = 0; /* space for length descriptor */
         codewords[codewordCount++] = 920; /* CC-C identifier */
 
@@ -2169,6 +2177,7 @@ public class Composite extends Symbol {
         info("Composite Codewords: ");
         int k = 1 << (ecc + 1); // error correction codeword count
         int offset = k - 2;
+        int[] mccorrection = new int[k];
         for (int i = 0; i < codewordCount; i++) {
             total = (codewords[i] + mccorrection[k - 1]) % 929;
             for (j = k - 1; j > 0; j--) {
@@ -2230,7 +2239,7 @@ public class Composite extends Symbol {
             for (j = 0; j < codebarre.length(); j++) {
                 bin.append(PDF_TTF[positionOf(codebarre.charAt(j), BR_SET)]);
             }
-            pattern[i] = bin2pat(bin);
+            pattern[i] = bin2pat(bin, pat);
             rowHeight[i] = 3;
         }
     }

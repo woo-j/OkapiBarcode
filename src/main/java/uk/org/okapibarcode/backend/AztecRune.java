@@ -152,20 +152,23 @@ public class AztecRune extends Symbol {
         rowHeight = new int[11];
         rowCount = 11;
 
+        StringBuilder bin = new StringBuilder(11);
+        StringBuilder pat = new StringBuilder(11);
+
         for (int row = 0; row < 11; row++) {
-            StringBuilder rowBinary = new StringBuilder(11);
+            bin.setLength(0);
             for (int column = 0; column < 11; column++) {
                 if (BIT_PLACEMENT_MAP[(row * 11) + column] == 1) {
-                    rowBinary.append('1');
+                    bin.append('1');
                 }
                 if (BIT_PLACEMENT_MAP[(row * 11) + column] == 0) {
-                    rowBinary.append('0');
+                    bin.append('0');
                 }
                 if (BIT_PLACEMENT_MAP[(row * 11) + column] >= 2) {
-                    rowBinary.append(reversedBinaryDataStream.charAt(BIT_PLACEMENT_MAP[(row * 11) + column] - 2));
+                    bin.append(reversedBinaryDataStream.charAt(BIT_PLACEMENT_MAP[(row * 11) + column] - 2));
                 }
             }
-            pattern[row] = bin2pat(rowBinary);
+            pattern[row] = bin2pat(bin, pat);
             rowHeight[row] = moduleWidth;
         }
     }

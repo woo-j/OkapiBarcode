@@ -19,7 +19,6 @@ package uk.org.okapibarcode.backend;
 import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static uk.org.okapibarcode.util.Arrays.positionOf;
 
-import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -374,14 +373,14 @@ public class Pdf417 extends Symbol {
         "11011", "11100", "11101", "11110", "11111", "01", "1111111101010100", "11111101000101001"
     };
 
-    private static final int[] ASCII_X = {
+    private static final byte[] ASCII_X = {
         7, 8, 8, 4, 12, 4, 4, 8, 8, 8, 12, 4, 12, 12, 12, 12, 4, 4, 4, 4, 4, 4, 4, 4,
         4, 4, 12, 8, 8, 4, 8, 8, 8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 8, 8, 8, 4, 8, 8, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
         2, 2, 2, 2, 8, 8, 8, 8
     };
 
-    private static final int[] ASCII_Y = {
+    private static final byte[] ASCII_Y = {
         26, 10, 20, 15, 18, 21, 10, 28, 23, 24, 22, 20, 13, 16, 17, 19, 0, 1, 2, 3,
         4, 5, 6, 7, 8, 9, 14, 0, 1, 23, 2, 25, 3, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
         16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 4, 5, 6, 24, 7, 8, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
@@ -510,7 +509,7 @@ public class Pdf417 extends Symbol {
 
     // internal state calculated during encoding
 
-    private int[] codewords = new int[2700];
+    private int[] codewords = new int[929];
     private int codewordCount;
 
     /**
@@ -857,13 +856,13 @@ public class Pdf417 extends Symbol {
 
     private void processPdf417() {
         int j, offset;
-        int[] mccorrection = new int[520];
         int total;
         int c1, c2, c3;
         int[] dummy = new int[35];
         int selectedECCLevel;
         StringBuilder codebarre = new StringBuilder();
         StringBuilder bin = new StringBuilder();
+        StringBuilder pat = new StringBuilder();
 
         List< Block > blocks = createBlocks(inputData, forceByteCompaction);
 
@@ -951,6 +950,7 @@ public class Pdf417 extends Symbol {
 
         validateRows(3, 90);
         validateColumns(1, 30);
+        checkCodewordCount(columns * rows);
 
         /* add the padding (before the Macro PDF417 control block, if it exists) */
         int padCount = (columns * rows) - codewordCount - k - 1;
@@ -1010,6 +1010,7 @@ public class Pdf417 extends Symbol {
                 break;
         }
 
+        int[] mccorrection = new int[k];
         for (int i = 0; i < codewordCount; i++) {
             total = (codewords[i] + mccorrection[k - 1]) % 929;
             for (j = k - 1; j > 0; j--) {
@@ -1022,9 +1023,6 @@ public class Pdf417 extends Symbol {
         for (int i = k - 1; i >= 0; i--) {
             codewords[codewordCount++] = mccorrection[i] != 0 ? 929 - mccorrection[i] : 0;
         }
-
-        /* make sure total codeword count isn't too high */
-        checkCodewordCount(codewordCount);
 
         assert 1 + dataCount + padCount + macroCount + k == columns * rows;
         assert codewordCount == columns * rows;
@@ -1071,14 +1069,14 @@ public class Pdf417 extends Symbol {
                     codebarre.append('*');
                 }
             }
-            if(symbolMode != Mode.TRUNCATED) {
+            if (symbolMode != Mode.TRUNCATED) {
                 codebarre.append('-');
             }
             bin.setLength(0);
             for (j = 0; j < codebarre.length(); j++) {
                 bin.append(PDF_TTF[positionOf(codebarre.charAt(j), BR_SET)]);
             }
-            pattern[i] = bin2pat(bin);
+            pattern[i] = bin2pat(bin, pat);
             rowHeight[i] = defaultHeight;
         }
     }
@@ -1093,6 +1091,7 @@ public class Pdf417 extends Symbol {
         int[] mccorrection = new int[50];
         StringBuilder codebarre = new StringBuilder();
         StringBuilder bin = new StringBuilder();
+        StringBuilder pat = new StringBuilder();
 
         /* Encoding starts out the same as PDF417, so use the same code */
 
@@ -1278,7 +1277,7 @@ public class Pdf417 extends Symbol {
             }
 
             /* so now pattern[] holds the string of '1's and '0's. - copy this to the symbol */
-            pattern[i] = bin2pat(bin);
+            pattern[i] = bin2pat(bin, pat);
             rowHeight[i] = defaultHeight;
 
             /* Set up RAPs and Cluster for next row */
@@ -1514,9 +1513,9 @@ public class Pdf417 extends Symbol {
         int j, blockIndext, curtable;
         int codeascii;
         int wnet = 0;
-        int[] listet0 = new int[length];
-        int[] listet1 = new int[length];
-        int[] chainet = new int[length * 4];
+        byte[] listet0 = new byte[length];
+        byte[] listet1 = new byte[length];
+        byte[] chainet = new byte[length * 4];
 
         /* listet will contain the table numbers and the value of each characters */
         for (blockIndext = 0; blockIndext < length; blockIndext++) {
@@ -1718,12 +1717,7 @@ public class Pdf417 extends Symbol {
     static int processBytes(int[] codewords, int codewordCount, int[] data, int start, int length, boolean shiftAllowed) {
         int len = 0;
         int chunkLen = 0;
-        BigInteger mantisa;
-        BigInteger total;
-        BigInteger word;
-
-        mantisa = new BigInteger("0");
-        total = new BigInteger("0");
+        long total = 0;
 
         checkCodewordCount(codewordCount + 1 + (5 * length / 6) + (length % 6));
 
@@ -1743,19 +1737,17 @@ public class Pdf417 extends Symbol {
                 if (6 <= chunkLen) /* Take groups of 6 */ {
                     chunkLen = 6;
                     len += chunkLen;
-                    total = BigInteger.valueOf(0);
+                    total = 0;
 
                     while ((chunkLen--) != 0) {
-                        mantisa = BigInteger.valueOf(data[start++]);
-                        total = total.or(mantisa.shiftLeft(chunkLen * 8));
+                        total = (total << 8) | data[start++];
                     }
 
                     chunkLen = 5;
 
                     while ((chunkLen--) != 0) {
-                        word = total.mod(BigInteger.valueOf(900));
-                        codewords[codewordCount + chunkLen] = word.intValue();
-                        total = total.divide(BigInteger.valueOf(900));
+                        codewords[codewordCount + chunkLen] = (int) (total % 900);
+                        total /= 900;
                     }
                     codewordCount += 5;
                 } else /* If it remain a group of less than 6 bytes */ {
@@ -1772,25 +1764,29 @@ public class Pdf417 extends Symbol {
 
     private static int processNumbers(int[] codewords, int codewordCount, int[] data, int start, int length, boolean skipLatch) {
 
-        BigInteger tVal, dVal;
-        int[] d = new int[16];
-        int cw_count;
-
-        StringBuilder t = new StringBuilder(length + 1);
-        t.append('1');
+        // the digits to convert, with an extra leading 1
+        int[] digits = new int[length + 1];
+        digits[0] = 1;
         for (int i = 0; i < length; i++) {
-            t.append((char) data[start + i]);
+            digits[i + 1] = data[start + i] - '0';
         }
 
-        tVal = new BigInteger(t.toString());
-
-        cw_count = 0;
-        do {
-            dVal = tVal.mod(BigInteger.valueOf(900));
-            d[cw_count] = dVal.intValue();
-            tVal = tVal.divide(BigInteger.valueOf(900));
-            cw_count++;
-        } while (tVal.compareTo(BigInteger.ZERO) == 1);
+        // convert from base 10 to base 900 via repeated in-place long division
+        int[] d = new int[16];
+        int cw_count = 0;
+        int first = 0; // index of the first non-zero digit
+        while (first < digits.length) {
+            int remainder = 0;
+            for (int i = first; i < digits.length; i++) {
+                int value = (remainder * 10) + digits[i];
+                digits[i] = value / 900;
+                remainder = value % 900;
+            }
+            d[cw_count++] = remainder;
+            while (first < digits.length && digits[first] == 0) {
+                first++;
+            }
+        }
 
         checkCodewordCount(codewordCount + (skipLatch ? 0 : 1) + cw_count);
 

@@ -23,6 +23,7 @@ import static uk.org.okapibarcode.util.Strings.deleteLastLine;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 import uk.org.okapibarcode.backend.DataBar14.Mode;
 import uk.org.okapibarcode.backend.DataBarExpanded.EncodeMode;
@@ -836,12 +837,13 @@ public class Composite extends Symbol {
             }
         }
 
-        ArrayList< Rectangle > combine_rect = new ArrayList<>(rectangles.size() + linear.rectangles.size());
-        ArrayList< TextBox > combine_txt = new ArrayList<>(linear.texts.size());
-
-        for (Rectangle orig : rectangles) {
-            Rectangle shifted = (top_shift == 0 ? orig : new Rectangle(orig.x + (top_shift * moduleWidth), orig.y, orig.width, orig.height));
-            combine_rect.add(shifted);
+        if (top_shift != 0) {
+            List< Rectangle > originals = new ArrayList<>(rectangles);
+            rectangles.clear();
+            prevRectangles.clear();
+            for (Rectangle orig : originals) {
+                addRectangle(orig.x + (top_shift * moduleWidth), orig.y, orig.width, orig.height);
+            }
         }
 
         int extraSepHeight = separatorHeight - 1;
@@ -852,22 +854,20 @@ public class Composite extends Symbol {
         for (Rectangle orig : linear.rectangles) {
             double h = orig.height + (extraSepHeight > 0 && orig.height == 1 ? extraSepHeight : 0);
             double y = orig.y      + (extraSepHeight > 0 && orig.height != 1 ? extraSepHeight : 0);
-            combine_rect.add(new Rectangle(orig.x + (bottom_shift * moduleWidth), y + symbolHeight, orig.width, h));
+            addRectangle(orig.x + (bottom_shift * moduleWidth), y + symbolHeight, orig.width, h);
         }
 
         for (TextBox orig : linear.texts) {
-            combine_txt.add(new TextBox(orig.x + (bottom_shift * moduleWidth), orig.y + symbolHeight + extraSepHeight, orig.width, orig.text, humanReadableAlignment));
+            texts.add(new TextBox(orig.x + (bottom_shift * moduleWidth), orig.y + symbolHeight + extraSepHeight, orig.width, orig.text, humanReadableAlignment));
         }
 
         int max_x = 0;
-        for (Rectangle rect : combine_rect) {
+        for (Rectangle rect : rectangles) {
             if (rect.x + rect.width > max_x) {
                 max_x = (int) Math.ceil(rect.x + rect.width);
             }
         }
 
-        setRectangles(combine_rect);
-        texts = combine_txt;
         symbolHeight += linear.symbolHeight + extraSepHeight;
         symbolWidth = max_x;
 

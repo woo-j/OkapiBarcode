@@ -562,26 +562,6 @@ public abstract class Symbol {
     }
 
     /**
-     * <p>Removes the existing rectangles from this symbol and replaces them with the
-     * specified rectangles. If any rectangles can be merged, they are merged during
-     * this process.
-     *
-     * <p>IMPORTANT: Rectangle merging requires that rectangles are ordered from top
-     * to bottom.
-     *
-     * @param rects the new rectangles
-     */
-    protected void setRectangles(List< Rectangle > rects) {
-
-        rectangles.clear();
-        prevRectangles.clear();
-
-        for (Rectangle rect : rects) {
-            addRectangle(rect);
-        }
-    }
-
-    /**
      * Returns render information about the rectangles in this symbol.
      *
      * @return render information about the rectangles in this symbol

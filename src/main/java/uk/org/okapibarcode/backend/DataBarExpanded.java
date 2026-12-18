@@ -718,10 +718,12 @@ public class DataBarExpanded extends Symbol {
                 break;
         }
 
-        /* Verify that the data to be placed in the compressed data field is all numeric data before carrying out compression */
+        /* Verify that the data to be placed in the compressed data field exists and is numeric before carrying out compression */
+        if (read_posn > inputData.length) {
+            throw OkapiInputException.inputTooShort();
+        }
         for (int i = 0; i < read_posn; i++) {
             if (inputData[i] < '0' || inputData[i] > '9') {
-                /* Something is wrong */
                 throw OkapiInputException.invalidCharactersInInput();
             }
         }
@@ -765,7 +767,7 @@ public class DataBarExpanded extends Symbol {
             }
         }
 
-        if (encodingMethod >= 7 && encodingMethod <= 14) {
+        if (encodingMethod >= 7) {
             /* Encoding method fields "0111000" through "0111111" - variable weight item plus date */
             for (int i = 1; i < 5; i++) {
                 int group = parseInt(inputData, i * 3, 3);
@@ -893,39 +895,19 @@ public class DataBarExpanded extends Symbol {
     /** Logs binary string as hexadecimal */
     private void logBinaryStringInfo(StringBuilder binaryString) {
 
-        infoLine("Binary Length: ", binaryString.length());
+        int len = binaryString.length();
+        infoLine("Binary Length: ", len);
         info("Binary String: ");
 
-        int nibble = 0;
-        for (int i = 0; i < binaryString.length(); i++) {
-            switch (i % 4) {
-                case 0:
-                    if (binaryString.charAt(i) == '1') {
-                        nibble += 8;
-                    }
-                    break;
-                case 1:
-                    if (binaryString.charAt(i) == '1') {
-                        nibble += 4;
-                    }
-                    break;
-                case 2:
-                    if (binaryString.charAt(i) == '1') {
-                        nibble += 2;
-                    }
-                    break;
-                case 3:
-                    if (binaryString.charAt(i) == '1') {
-                        nibble += 1;
-                    }
-                    info(Integer.toHexString(nibble));
-                    nibble = 0;
-                    break;
+        for (int i = 0; i < len; i += 4) {
+            int nibble = 0;
+            for (int j = i; j < i + 4; j++) {
+                nibble <<= 1;
+                if (j < len && binaryString.charAt(j) == '1') {
+                    nibble |= 1;
+                }
             }
-        }
-
-        if ((binaryString.length() % 4) != 0) {
-            info(Integer.toHexString(nibble));
+            info(Character.forDigit(nibble, 16));
         }
 
         infoLine();

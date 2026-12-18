@@ -57,4 +57,13 @@ public class OkapiInputException extends OkapiException {
     public static OkapiInputException inputTooLong() {
         return new OkapiInputException("Input data too long");
     }
+
+    /**
+     * Creates a new exception instance for scenarios where the user did not provide enough data.
+     *
+     * @return a new exception instance for scenarios where the user did not provide enough data
+     */
+    public static OkapiInputException inputTooShort() {
+        return new OkapiInputException("Input data too short");
+    }
 }

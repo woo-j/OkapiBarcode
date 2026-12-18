@@ -285,8 +285,6 @@ public class SymbolTest {
             assertEquals(toPrintableAscii(okapiData), toPrintableAscii(zxingData), "checking against ZXing results");
             verifyMetadata(symbol, result);
         }
-
-        // TODO: check against Zint?
     }
 
     /**
@@ -357,7 +355,7 @@ public class SymbolTest {
             } else {
                 return new EAN13Reader();
             }
-        } else if (symbol instanceof Pdf417  pdf417 &&
+        } else if (symbol instanceof Pdf417 pdf417 &&
                    symbol.getEciMode() <= 30) {
             // ZXing supports ECI with PDF417, but only up to ECI 30
             if (pdf417.getMode() != Pdf417.Mode.MICRO) {
@@ -423,9 +421,8 @@ public class SymbolTest {
             // remove parenthesis around the GS1 AIs
             return s.replaceAll("\\((\\d+)\\)", "$1");
         } else if (symbol instanceof Pharmazentralnummer) {
-            // remove leading dash and trailing check digit, remove zero padding
-            s = s.substring(1, s.length() - 1);
-            return s.replaceFirst("^0+", "");
+            // remove leading dash and trailing check digit
+            return s.substring(1, s.length() - 1);
         } else if (symbol instanceof DataBar14) {
             // remove the checksum from the barcode content
             s = s.substring(0, s.length() - 1);
@@ -470,6 +467,10 @@ public class SymbolTest {
         } else if (symbol instanceof DataBarExpanded) {
             // remove explicit FNC1s, since ZXing doesn't include them
             return s.replace(Symbol.FNC1_STRING, "");
+        } else if (symbol instanceof Pharmazentralnummer) {
+            // zero pad to 7 digits
+            String padding = "0".repeat(7 - s.length());
+            return padding + s;
         } else if (symbol instanceof MaxiCode maxicode) {
             if (maxicode.getMode() == 2 || maxicode.getMode() == 3) {
                 // combine the primary message and secondary data, since ZXing combines them in the decoding result

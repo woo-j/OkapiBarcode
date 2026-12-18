@@ -304,20 +304,22 @@ public class SymbolTest {
             return new Code128Reader();
         } else if (symbol instanceof Code93) {
             return new Code93Reader();
-        } else if (symbol instanceof Code3Of9 && !symbol.getContent().isEmpty()) {
+        } else if (symbol instanceof Pharmazentralnummer) {
+            return new Code39Reader();
+        } else if (symbol instanceof Logmars && !symbol.getContent().isEmpty()) {
             // ZXing does not currently support empty content in Code 39 symbols
-            Code3Of9 code39 = (Code3Of9) symbol;
+            return new Code39Reader(true, false);
+        } else if (symbol instanceof Code3Of9 code39 && !symbol.getContent().isEmpty()) {
+            // ZXing does not currently support empty content in Code 39 symbols
             boolean checkDigit = (code39.getCheckDigit() == Code3Of9.CheckDigit.MOD43);
             return new Code39Reader(checkDigit, false);
-        } else if (symbol instanceof Code3Of9Extended && !symbol.getContent().isEmpty()) {
+        } else if (symbol instanceof Code3Of9Extended code39 && !symbol.getContent().isEmpty()) {
             // ZXing does not currently support empty content in Code 39 symbols
-            Code3Of9Extended code39 = (Code3Of9Extended) symbol;
             boolean checkDigit = (code39.getCheckDigit() == Code3Of9Extended.CheckDigit.MOD43);
             return new Code39Reader(checkDigit, true);
         } else if (symbol instanceof Codabar) {
             return new CodaBarReader();
-        } else if (symbol instanceof Code2Of5 && !symbol.getContent().isEmpty()) {
-            Code2Of5 tof = (Code2Of5) symbol;
+        } else if (symbol instanceof Code2Of5 tof && !symbol.getContent().isEmpty()) {
             if (tof.getMode() == Code2Of5.ToFMode.INTERLEAVED ||
                 tof.getMode() == Code2Of5.ToFMode.INTERLEAVED_WITH_CHECK_DIGIT ||
                 tof.getMode() == Code2Of5.ToFMode.DP_IDENTCODE ||
@@ -328,49 +330,40 @@ public class SymbolTest {
                 return new ITFReader();
             }
         } else if (symbol instanceof AztecCode &&
-                   symbol.getDataType() != DataType.GS1 &&
-                   symbol.getEciMode() == 3 &&
                   !symbol.getReaderInit() &&
                   !symbol.getContent().isEmpty()) {
-            // ZXing does not currently support GS1 in Aztec Code symbols
-            // ZXing does not currently support ECI in Aztec Code symbols
             // ZXing does not currently support reader initialization in Aztec Code symbols
             // ZXing cannot find symbols if they don't contain any actual data
             return new AztecReader();
         } else if (symbol instanceof QrCode) {
             return new QRCodeReader();
-        } else if (symbol instanceof MaxiCode &&
-                   ((MaxiCode) symbol).getMode() != 6 &&
-                   ((MaxiCode) symbol).getEciMode() == 3 &&
-                   ((MaxiCode) symbol).getStructuredAppendTotal() == 1 &&
-                  !((MaxiCode) symbol).getStructuredAppendForced()) {
+        } else if (symbol instanceof MaxiCode maxicode &&
+                   maxicode.getMode() != 6 &&
+                   maxicode.getEciMode() == 3 &&
+                   maxicode.getStructuredAppendTotal() == 1 &&
+                  !maxicode.getStructuredAppendForced()) {
             // ZXing does not currently support mode 6 in MaxiCode symbols
             // ZXing does not currently support ECI in MaxiCode symbols
             // ZXing does not currently support Structured Append in MaxiCode symbols
             return new MaxiCodeReader();
-        } else if (symbol instanceof DataMatrix &&
-                   symbol.getEciMode() == 3 &&
-                   ((DataMatrix) symbol).getStructuredAppendTotal() == 1 &&
-                  !((DataMatrix) symbol).getStructuredAppendForced()) {
-            // ZXing does not currently support ECI in Data Matrix symbols
+        } else if (symbol instanceof DataMatrix dm &&
+                   dm.getStructuredAppendTotal() == 1 &&
+                  !dm.getStructuredAppendForced()) {
             // ZXing does not currently support Structured Append in Data Matrix symbols
             return new DataMatrixReader();
-        } else if (symbol instanceof Ean) {
-            Ean ean = (Ean) symbol;
+        } else if (symbol instanceof Ean ean) {
             if (ean.getMode() == Ean.Mode.EAN8) {
                 return new EAN8Reader();
             } else {
                 return new EAN13Reader();
             }
-        } else if (symbol instanceof Pdf417 &&
+        } else if (symbol instanceof Pdf417  pdf417 &&
                    symbol.getEciMode() <= 30) {
             // ZXing supports ECI with PDF417, but only up to ECI 30
-            Pdf417 pdf417 = (Pdf417) symbol;
             if (pdf417.getMode() != Pdf417.Mode.MICRO) {
                 return new PDF417Reader();
             }
-        } else if (symbol instanceof Upc) {
-            Upc upc = (Upc) symbol;
+        } else if (symbol instanceof Upc upc) {
             if (upc.getMode() == Upc.Mode.UPCA) {
                 return new UPCAReader();
             } else {
@@ -378,7 +371,7 @@ public class SymbolTest {
             }
         } else if (symbol instanceof DataBarExpanded && symbol.getDataType() == DataType.GS1) {
             return new RSSExpandedReader();
-        } else if (symbol instanceof DataBar14 && !((DataBar14) symbol).getLinkageFlag()) {
+        } else if (symbol instanceof DataBar14 db14 && !db14.getLinkageFlag()) {
             return new RSS14Reader();
         }
 
@@ -412,23 +405,34 @@ public class SymbolTest {
             // not GS1-formatted input, but actually GS1 data
             // transform GS -> '\<FNC1>' (Okapi representation of FNC1)
             return Symbol.FNC1_STRING + s.replace("\u001d", Symbol.FNC1_STRING);
-        } else if (symbol instanceof AztecCode aztec && (aztec.getStructuredAppendTotal() > 1 || aztec.getStructuredAppendForced())) {
-            // remove first two characters, which actually represent the structured append position and total count information
-            // also remove the message ID and the surrounding space characters, if there was a message ID
-            String messageId = ((AztecCode) symbol).getStructuredAppendMessageId();
-            int skip = 2 + (messageId != null ? messageId.length() + 2 : 0);
-            return s.substring(skip);
+        } else if (symbol instanceof AztecCode aztec) {
+            if (aztec.getStructuredAppendTotal() > 1 || aztec.getStructuredAppendForced()) {
+                // remove first two characters, which actually represent the structured append position
+                // and total count information also remove the message ID and the surrounding space
+                // characters, if there was a message ID
+                String messageId = aztec.getStructuredAppendMessageId();
+                int skip = 2 + (messageId != null ? messageId.length() + 2 : 0);
+                s = s.substring(skip);
+            }
+            if (aztec.getDataType() == DataType.GS1) {
+                // remove initial GS + transform subsequent GS -> '\<FNC1>' (Okapi representation of FNC1)
+                s = s.substring(1).replace("\u001d", Symbol.FNC1_STRING);
+            }
+            return s;
         } else if (symbol instanceof DataBarExpanded) {
             // remove parenthesis around the GS1 AIs
             return s.replaceAll("\\((\\d+)\\)", "$1");
+        } else if (symbol instanceof Pharmazentralnummer) {
+            // remove leading dash and trailing check digit, remove zero padding
+            s = s.substring(1, s.length() - 1);
+            return s.replaceFirst("^0+", "");
         } else if (symbol instanceof DataBar14) {
             // remove the checksum from the barcode content
             s = s.substring(0, s.length() - 1);
             // also remove left padding 0s
             int padding = s.length() - symbol.getContent().length();
             return s.replaceFirst("^0{" + padding + "}", "");
-        } else if (symbol instanceof Code2Of5) {
-            Code2Of5 tof = (Code2Of5) symbol;
+        } else if (symbol instanceof Code2Of5 tof) {
             if (tof.getMode() == Code2Of5.ToFMode.INTERLEAVED_WITH_CHECK_DIGIT ||
                 tof.getMode() == Code2Of5.ToFMode.DP_IDENTCODE ||
                 tof.getMode() == Code2Of5.ToFMode.DP_LEITCODE ||
@@ -466,8 +470,7 @@ public class SymbolTest {
         } else if (symbol instanceof DataBarExpanded) {
             // remove explicit FNC1s, since ZXing doesn't include them
             return s.replace(Symbol.FNC1_STRING, "");
-        } else if (symbol instanceof MaxiCode) {
-            MaxiCode maxicode = (MaxiCode) symbol;
+        } else if (symbol instanceof MaxiCode maxicode) {
             if (maxicode.getMode() == 2 || maxicode.getMode() == 3) {
                 // combine the primary message and secondary data, since ZXing combines them in the decoding result
                 char gs = '\u001D';
@@ -487,8 +490,7 @@ public class SymbolTest {
             } else {
                 return s;
             }
-        } else if (symbol instanceof Code2Of5) {
-            Code2Of5 tof = (Code2Of5) symbol;
+        } else if (symbol instanceof Code2Of5 tof) {
             if (tof.getMode() == Code2Of5.ToFMode.INTERLEAVED && s.length() % 2 == 1) {
                 // internally this would have been converted to an even number of digits
                 return "0" + s;

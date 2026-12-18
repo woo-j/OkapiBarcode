@@ -291,12 +291,12 @@ public class UspsOneCode extends Symbol {
         }
 
         /* separate the tracking code from the routing code */
-        j = 0;
+        boolean part1 = true;
         for (i = 0; i < length; i++) {
             if (content.charAt(i) == '-') {
-                j = 1;
+                part1 = false;
             } else {
-                if (j == 0) {
+                if (part1) {
                     /* reading tracker */
                     tracker.append(content.charAt(i));
                 } else {
@@ -310,9 +310,12 @@ public class UspsOneCode extends Symbol {
             throw new OkapiInputException("Tracking code is not correct length");
         }
 
-        if (zip.length() > 11) {
-            throw new OkapiInputException("ZIP code is not correct length");
+        char c2 = tracker.charAt(1);
+        if (c2 > '4') {
+            throw new OkapiInputException("Tracking code second digit must be between 0 and 4");
         }
+
+        assert zip.length() <= 11; // must be true
 
         /* *** Step 1 - Conversion of Data Fields into Binary Data *** */
 
@@ -373,12 +376,6 @@ public class UspsOneCode extends Symbol {
             codeword[i] = x_reg.intValue();
             accum = accum.subtract(x_reg);
             accum = accum.divide(BigInteger.valueOf(1365));
-        }
-
-        for (i = 0; i < 9; i++) {
-            if (codeword[i] == 1365) {
-                codeword[i] = 0;
-            }
         }
 
         /* *** Step 4 - Inserting Additional Information into Codewords *** */

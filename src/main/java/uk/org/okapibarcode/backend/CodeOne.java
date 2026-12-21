@@ -187,7 +187,7 @@ public class CodeOne extends Symbol {
         int data_cw, ecc_cw;
         int[] sub_data = new int[190];
 
-        if (!content.matches("[\u0000-\u00FF]+")) {
+        if (!content.matches("[\u0000-\u00FF]*")) {
             throw OkapiInputException.invalidCharactersInInput();
         }
 
@@ -200,7 +200,7 @@ public class CodeOne extends Symbol {
                 throw OkapiInputException.inputTooLong();
             }
 
-            if (!content.matches("[0-9]+?")) {
+            if (!content.matches("[0-9]*")) {
                 throw OkapiInputException.invalidCharactersInInput();
             }
 
@@ -809,7 +809,8 @@ public class CodeOne extends Symbol {
         current_mode = Mode.C1_ASCII;
         next_mode = Mode.C1_ASCII;
 
-        do {
+        while (sourcePoint < length) {
+
             if (current_mode != next_mode) {
                 /* Change mode */
                 switch (next_mode) {
@@ -882,7 +883,7 @@ public class CodeOne extends Symbol {
 
                 if (next_mode == Mode.C1_ASCII) { /* Step B3 */
                     isTwoDigits = false;
-                    if ((sourcePoint + 1) != length) {
+                    if (sourcePoint + 1 < length) {
                         if ((inputData[sourcePoint] >= '0') && (inputData[sourcePoint] <= '9')) {
                             if ((inputData[sourcePoint + 1] >= '0') && (inputData[sourcePoint + 1] <= '9')) {
                                 // remaining data consists of two numeric digits
@@ -1455,8 +1456,7 @@ public class CodeOne extends Symbol {
                 /* Data is too large for symbol */
                 throw OkapiInputException.inputTooLong();
             }
-
-        } while (sourcePoint < length);
+        }
 
         /* Empty buffers */
         if (c40_p == 2) {

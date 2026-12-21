@@ -288,17 +288,17 @@ public class MicroQrCode extends Symbol {
         case 1:
             generateM2Symbol(ecc_level);
             infoLine("Version: M2");
-            infoLine("ECC Level: ", levelToLetter(ecc_level));
+            infoLine("ECC Level: ", ecc_level.toString());
             break;
         case 2:
             generateM3Symbol(ecc_level);
             infoLine("Version: M3");
-            infoLine("ECC Level: ", levelToLetter(ecc_level));
+            infoLine("ECC Level: ", ecc_level.toString());
             break;
         case 3:
             generateM4Symbol(ecc_level);
             infoLine("Version: M4");
-            infoLine("ECC Level: ", levelToLetter(ecc_level));
+            infoLine("ECC Level: ", ecc_level.toString());
             break;
         }
 
@@ -449,19 +449,6 @@ public class MicroQrCode extends Symbol {
         }
     }
 
-    private char levelToLetter(EccMode ecc_mode) {
-        switch (ecc_mode) {
-            case L:
-                return 'L';
-            case M:
-                return 'M';
-            case Q:
-                return 'Q';
-            default:
-                return ' ';
-        }
-    }
-
     private void selectEncodingMode() {
         int i, j;
         int mlen;
@@ -520,34 +507,30 @@ public class MicroQrCode extends Symbol {
         }
     }
 
-    private boolean isAlphanumeric(char cglyph) {
+    private static boolean isAlphanumeric(char c) {
         /* Returns true if input glyph is in the Alphanumeric set */
-        boolean retval = false;
-
-        if ((cglyph >= '0') && (cglyph <= '9')) {
-            retval = true;
+        if (c >= '0' && c <= '9') {
+            return true;
         }
-        if ((cglyph >= 'A') && (cglyph <= 'Z')) {
-            retval = true;
+        if (c >= 'A' && c <= 'Z') {
+            return true;
         }
-        switch (cglyph) {
-        case ' ':
-        case '$':
-        case '%':
-        case '*':
-        case '+':
-        case '-':
-        case '.':
-        case '/':
-        case ':':
-            retval = true;
-            break;
+        switch (c) {
+            case ' ':
+            case '$':
+            case '%':
+            case '*':
+            case '+':
+            case '-':
+            case '.':
+            case '/':
+            case ':':
+                return true;
         }
-
-        return retval;
+        return false;
     }
 
-    private String toBinary(int data, int h) {
+    private static CharSequence toBinary(int data, int h) {
         StringBuilder binary = new StringBuilder();
         for (; h != 0; h >>= 1) {
             if ((data & h) != 0) {
@@ -556,7 +539,7 @@ public class MicroQrCode extends Symbol {
                 binary.append('0');
             }
         }
-        return binary.toString();
+        return binary;
     }
 
     /**

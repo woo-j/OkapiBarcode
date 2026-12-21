@@ -20,7 +20,7 @@ import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 
 /**
- * <p>Implements Code One.
+ * <p>Implements Code One bar code symbology according to AIM USS Code One.
  *
  * <p>Code One is able to encode the ISO 8859-1 (Latin-1) character set or GS1
  * data. There are two types of Code One symbol: variable height symbols
@@ -33,8 +33,30 @@ import java.nio.charset.StandardCharsets;
  */
 public class CodeOne extends Symbol {
 
+    /** The Code One versions available to encode different data lengths. */
     public enum Version {
-        NONE, A, B, C, D, E, F, G, H, S, T
+        /** No version selected. */
+        NONE,
+        /** 18x16, holding 20 symbol characters. */
+        A,
+        /** 22x22, holding 35 symbol characters. */
+        B,
+        /** 32x28, holding 70 symbol characters. */
+        C,
+        /** 42x40, holding 135 symbol characters. */
+        D,
+        /** 54x52, holding 252 symbol characters. */
+        E,
+        /** 76x70, holding 510 symbol characters. */
+        F,
+        /** 98x104, holding 1012 symbol characters. */
+        G,
+        /** 134x148, holding 2040 symbol characters. */
+        H,
+        /** S-10 (13x9), or S-20 (23x9), or S-30 (33x9). */
+        S,
+        /** T-16 (19x17), or T-32 (35x17), or T-48 (51x17). */
+        T
     }
 
     private static final int[] C40_SHIFT = {
@@ -127,7 +149,8 @@ public class CodeOne extends Symbol {
     /**
      * Sets the preferred symbol size / version. Versions A to H are square symbols.
      * Version S and T are fixed height symbols. This value may be ignored if the input
-     * data does not fit in the specified version.
+     * data does not fit in the specified version. The default value is {@link Version#NONE},
+     * i.e. no preference.
      *
      * @param version the preferred symbol version
      */
@@ -136,9 +159,9 @@ public class CodeOne extends Symbol {
     }
 
     /**
-     * Returns the preferred symbol version.
+     * Returns the preferred symbol size / version.
      *
-     * @return the preferred symbol version
+     * @return the preferred symbol size / version
      */
     public Version getPreferredVersion() {
         return preferredVersion;
@@ -360,7 +383,7 @@ public class CodeOne extends Symbol {
             symbolWidth = (sub_version * 16) + 1;
         }
 
-        if ((preferredVersion != Version.S) && (preferredVersion != Version.T)) {
+        if (preferredVersion != Version.S && preferredVersion != Version.T) {
             /* Version A to H */
             for (i = 0; i < 1500; i++) {
                 data[i] = 0;

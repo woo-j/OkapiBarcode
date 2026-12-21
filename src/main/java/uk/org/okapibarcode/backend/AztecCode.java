@@ -20,7 +20,7 @@ import static java.nio.charset.StandardCharsets.US_ASCII;
 import static uk.org.okapibarcode.util.Arrays.insertArray;
 
 /**
- * <p>Implements Aztec Code bar code symbology According to ISO/IEC 24778:2008.
+ * <p>Implements Aztec Code bar code symbology according to ISO/IEC 24778:2008.
  *
  * <p>Aztec Code can encode 8-bit ISO 8859-1 (Latin-1) data (except 0x00 Null
  * characters) up to a maximum length of approximately 3800 numeric characters,

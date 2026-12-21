@@ -28,7 +28,7 @@ import java.util.List;
 import uk.org.okapibarcode.util.EciMode;
 
 /**
- * <p>Implements QR Code bar code symbology According to ISO/IEC 18004:2015.
+ * <p>Implements QR Code bar code symbology according to ISO/IEC 18004:2015.
  *
  * <p>The maximum capacity of a (version 40) QR Code symbol is 7089 numeric digits,
  * 4296 alphanumeric characters or 2953 bytes of data. QR Code symbols can also

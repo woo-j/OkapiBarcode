@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * <p>Implements Data Matrix ECC 200 bar code symbology According to ISO/IEC 16022:2006.
+ * <p>Implements Data Matrix ECC 200 bar code symbology according to ISO/IEC 16022:2006.
  *
  * <p>Data Matrix is a 2D matrix symbology capable of encoding characters in the
  * ISO/IEC 8859-1 (Latin-1) character set.

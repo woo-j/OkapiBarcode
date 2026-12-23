@@ -1,5 +1,5 @@
 /*
- * Copyright 2014 Robin Stuart
+ * Copyright 2014-2026 Robin Stuart, Daniel Gredler
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,20 +16,20 @@
 
 package uk.org.okapibarcode.backend;
 
-import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 
 /**
  * <p>Implements Code One bar code symbology according to AIM USS Code One.
  *
  * <p>Code One is able to encode the ISO 8859-1 (Latin-1) character set or GS1
- * data. There are two types of Code One symbol: variable height symbols
- * which are roughly square (versions A thought to H) and fixed-height
- * versions (version S and T). Version S symbols can only encode numeric data.
- * The width of version S and version T symbols is determined by the length
- * of the input data.
+ * data. There are two types of Code One symbol: variable height symbols which
+ * are roughly square (versions A through H) and fixed-height versions (versions
+ * S and T). Version S symbols can only encode numeric data. The width of version
+ * S and version T symbols is determined by the length of the input data.
  *
  * @author <a href="mailto:rstuart114@gmail.com">Robin Stuart</a>
+ * @author Daniel Gredler
  */
 public class CodeOne extends Symbol {
 
@@ -100,33 +100,41 @@ public class CodeOne extends Symbol {
     private static final int[] C1_HEIGHT = {
         16, 22, 28, 40, 52, 70, 104, 148
     };
+
     private static final int[] C1_WIDTH = {
         18, 22, 32, 42, 54, 76, 98, 134
     };
+
     private static final int[] C1_DATA_LENGTH = {
         10, 19, 44, 91, 182, 370, 732, 1480
     };
+
     private static final int[] C1_ECC_LENGTH = {
         10, 16, 26, 44, 70, 140, 280, 560
     };
+
     private static final int[] C1_BLOCKS = {
         1, 1, 1, 1, 1, 2, 4, 8
     };
+
     private static final int[] C1_DATA_BLOCKS = {
         10, 19, 44, 91, 182, 185, 183, 185
     };
+
     private static final int[] C1_ECC_BLOCKS = {
         10, 16, 26, 44, 70, 70, 70, 70
     };
+
     private static final int[] C1_GRID_WIDTH = {
         4, 5, 7, 9, 12, 17, 22, 30
     };
+
     private static final int[] C1_GRID_HEIGHT = {
         5, 7, 10, 15, 21, 30, 46, 68
     };
 
     private enum Mode {
-        C1_ASCII, C1_C40, C1_DECIMAL, C1_TEXT, C1_EDI, C1_BYTE
+        ASCII, C40, DECIMAL, TEXT, EDI, BYTE
     }
 
     // user-specified values and settings
@@ -175,7 +183,7 @@ public class CodeOne extends Symbol {
     @Override
     protected void encode() {
 
-        int size = 1, i, j, data_blocks;
+        int size, i, j, data_blocks, ecc_per_block;
         int row, col;
         int sub_version = 0;
         int codewords;
@@ -184,7 +192,7 @@ public class CodeOne extends Symbol {
         int block_width;
         int length = content.length();
         int data_length;
-        int data_cw, ecc_cw;
+        int data_cw, ecc_cw, pad_cw;
         int[] sub_data = new int[190];
 
         if (!content.matches("[\u0000-\u00FF]*")) {
@@ -192,45 +200,55 @@ public class CodeOne extends Symbol {
         }
 
         if (preferredVersion == Version.S) {
+
             /* Version S */
 
-            infoLine("Version: S");
+            if (inputDataType == DataType.GS1) {
+                throw new OkapiInputException("Code One version S does not support GS1 data");
+            }
+
+            if (readerInit) {
+                throw new OkapiInputException("Code One version S does not support reader initialization");
+            }
 
             if (length > 18) {
                 throw OkapiInputException.inputTooLong();
             }
 
-            if (!content.matches("[0-9]*")) {
+            if (!content.matches("[0-9]+")) {
                 throw OkapiInputException.invalidCharactersInInput();
             }
 
-            sub_version = 3;
-            codewords = 12;
-            block_width = 6; /* Version S-30 */
-            if (length <= 12) {
-                sub_version = 2;
-                codewords = 8;
-                block_width = 4;
-            } /* Version S-20 */
             if (length <= 6) {
+                /* Version S-10 */
                 sub_version = 1;
                 codewords = 4;
                 block_width = 2;
-            } /* Version S-10 */
-
-            BigInteger elreg = new BigInteger(content);
-
-            for (i = 0; i < codewords; i++) {
-                BigInteger codewordValue = elreg.shiftRight(5 * i);
-                codewordValue = codewordValue.and(BigInteger.valueOf(0b11111));
-                data[codewords - i - 1] = codewordValue.intValue();
+            } else if (length <= 12) {
+                /* Version S-20 */
+                sub_version = 2;
+                codewords = 8;
+                block_width = 4;
+            } else {
+                /* Version S-30 */
+                sub_version = 3;
+                codewords = 12;
+                block_width = 6;
             }
 
+            long val = Long.parseLong(content) + 1;
+            for (i = 0; i < codewords; i++) {
+                data[codewords - i - 1] = (int) ((val >>> (5 * i)) & 0b11111);
+            }
+
+            info("Version: S-");
+            infoLine(sub_version * 10);
             logCodewords(codewords);
 
-            ReedSolomon rs = ReedSolomon.get(0x25, codewords, 1, true);
+            ReedSolomon rs = ReedSolomon.get(0x25, codewords, 0, true);
             int[] result = rs.encode(codewords, data);
 
+            infoLine("Pad Codeword Count: 0");
             infoLine("ECC Codeword Count: ", codewords);
 
             for (i = 0; i < codewords; i++) {
@@ -286,50 +304,50 @@ public class CodeOne extends Symbol {
             size = 9;
             rowCount = 8;
             symbolWidth = 10 * sub_version + 1;
-        }
 
-        if (preferredVersion == Version.T) {
+        } else if (preferredVersion == Version.T) {
+
             /* Version T */
 
-            infoLine("Version: T");
-
-            for (i = 0; i < 40; i++) {
-                data[i] = 0;
-            }
-            data_length = encodeAsCode1Data();
-
-            if (data_length > 38) {
-                throw OkapiInputException.inputTooLong();
-            }
-
             size = 10;
-            sub_version = 3;
-            data_cw = 38;
-            ecc_cw = 22;
-            block_width = 12;
-            if (data_length <= 24) {
+            sub_version = 1;
+            data_cw = 10;
+            ecc_cw = 10;
+            block_width = 4;
+            data_length = encodeAsCode1Data(data_cw);
+            if (data_length > data_cw) {
                 sub_version = 2;
                 data_cw = 24;
                 ecc_cw = 16;
                 block_width = 8;
+                data_length = encodeAsCode1Data(data_cw);
             }
-            if (data_length <= 10) {
-                sub_version = 1;
-                data_cw = 10;
-                ecc_cw = 10;
-                block_width = 4;
+            if (data_length > data_cw) {
+                sub_version = 3;
+                data_cw = 38;
+                ecc_cw = 22;
+                block_width = 12;
+                data_length = encodeAsCode1Data(data_cw);
+            }
+            if (data_length > data_cw) {
+                throw OkapiInputException.inputTooLong();
             }
 
+            pad_cw = 0;
+            for (i = data_length; i < data_cw; i++) {
+                data[i] = 129; /* Pad (ASCII mode) */
+                pad_cw++;
+            }
+
+            info("Version: T-");
+            infoLine(sub_version * 16);
             logCodewords(data_length);
 
-            for (i = data_length; i < data_cw; i++) {
-                data[i] = 129; /* Pad */
-            }
-
             /* Calculate error correction data */
-            ReedSolomon rs = ReedSolomon.get(0x12d, ecc_cw, 1, true);
+            ReedSolomon rs = ReedSolomon.get(0x12d, ecc_cw, 0, true);
             int[] result = rs.encode(data_cw, data);
 
+            infoLine("Pad Codeword Count: ", pad_cw);
             infoLine("ECC Codeword Count: ", ecc_cw);
 
             /* "Stream" combines data and error correction data */
@@ -381,56 +399,57 @@ public class CodeOne extends Symbol {
 
             rowCount = 16;
             symbolWidth = (sub_version * 16) + 1;
-        }
 
-        if (preferredVersion != Version.S && preferredVersion != Version.T) {
+        } else {
+
             /* Version A to H */
-            for (i = 0; i < 1500; i++) {
-                data[i] = 0;
-            }
-            data_length = encodeAsCode1Data();
 
-            for (i = 7; i >= 0; i--) {
-                if (C1_DATA_LENGTH[i] >= data_length) {
-                    size = i + 1;
+            size = Math.max(getSize(preferredVersion), 1);
+            data_cw = C1_DATA_LENGTH[size - 1];
+            data_length = encodeAsCode1Data(data_cw);
+            while (data_length > data_cw) {
+                if (size == 8) {
+                    throw OkapiInputException.inputTooLong();
                 }
+                size++;
+                data_cw = C1_DATA_LENGTH[size - 1];
+                data_length = encodeAsCode1Data(data_cw);
             }
 
-            if (getSize(preferredVersion) > size) {
-                size = getSize(preferredVersion);
+            pad_cw = 0;
+            for (i = data_length; i < data_cw; i++) {
+                data[i] = 129; /* Pad (ASCII mode) */
+                pad_cw++;
             }
 
             char version = (char) ((size - 1) + 'A');
             infoLine("Version: ", version);
             logCodewords(data_length);
 
-            for (i = data_length; i < C1_DATA_LENGTH[size - 1]; i++) {
-                data[i] = 129; /* Pad */
-            }
-
             /* Calculate error correction data */
-            data_length = C1_DATA_LENGTH[size - 1];
-
+            data_length = data_cw;
             data_blocks = C1_BLOCKS[size - 1];
-
-            ReedSolomon rs = ReedSolomon.get(0x12d, C1_ECC_BLOCKS[size - 1], 0, true);
+            ecc_per_block = C1_ECC_BLOCKS[size - 1];
+            ecc_cw = C1_ECC_LENGTH[size - 1];
+            ReedSolomon rs = ReedSolomon.get(0x12d, ecc_per_block, 0, true);
             for (i = 0; i < data_blocks; i++) {
                 for (j = 0; j < C1_DATA_BLOCKS[size - 1]; j++) {
                     sub_data[j] = data[j * data_blocks + i];
                 }
                 int[] result = rs.encode(C1_DATA_BLOCKS[size - 1], sub_data);
-                for (j = 0; j < C1_ECC_BLOCKS[size - 1]; j++) {
-                    ecc[C1_ECC_LENGTH[size - 1] - (j * data_blocks + i) - 1] = result[j];
+                for (j = 0; j < ecc_per_block; j++) {
+                    ecc[(ecc_per_block - j - 1) * data_blocks + i] = result[j];
                 }
             }
 
-            infoLine("ECC Codeword Count: ", C1_ECC_LENGTH[size - 1]);
+            infoLine("Pad Codeword Count: ", pad_cw);
+            infoLine("ECC Codeword Count: ", ecc_cw);
 
             /* "Stream" combines data and error correction data */
             for (i = 0; i < data_length; i++) {
                 stream[i] = data[i];
             }
-            for (i = 0; i < C1_ECC_LENGTH[size - 1]; i++) {
+            for (i = 0; i < ecc_cw; i++) {
                 stream[data_length + i] = ecc[i];
             }
 
@@ -740,7 +759,7 @@ public class CodeOne extends Symbol {
                 plotDataBlock(0, 16, 10, 16, 0, 1);
                 break;
             case 3:
-                /* Verion T-48 */
+                /* Version T-48 */
                 setGridModule(0, 24);
                 setGridModule(10, 24);
                 setGridModule(12, 24);
@@ -771,11 +790,9 @@ public class CodeOne extends Symbol {
         infoLine();
     }
 
-    private int encodeAsCode1Data() {
+    private int encodeAsCode1Data(int capacity) {
         Mode current_mode, next_mode;
-        boolean latch;
-        boolean done;
-        int sourcePoint, targetPoint, i, j;
+        int sourcePoint, targetPoint, i;
         int c40_p;
         int text_p;
         int edi_p;
@@ -783,16 +800,15 @@ public class CodeOne extends Symbol {
         int[] c40_buffer = new int[6];
         int[] text_buffer = new int[6];
         int[] edi_buffer = new int[6];
-        String decimal_binary = "";
+        StringBuilder decimal_binary = new StringBuilder();
         int length;
         int shift_set, value;
-        int data_left, decimal_count;
         int sub_value;
         int bits_left_in_byte, target_count;
-        boolean isTwoDigits;
 
         inputData = toBytes(content, StandardCharsets.ISO_8859_1);
         length = inputData.length;
+        Arrays.fill(data, 0);
 
         sourcePoint = 0;
         targetPoint = 0;
@@ -801,271 +817,132 @@ public class CodeOne extends Symbol {
         edi_p = 0;
 
         if (inputDataType == DataType.GS1) {
-            data[targetPoint] = 232;
-            targetPoint++;
-        } /* FNC1 */
+            data[targetPoint++] = 232; /* FNC1 */
+        }
+
+        if (readerInit) {
+            data[targetPoint++] = 234; /* FNC3 */
+        }
 
         /* Step A */
-        current_mode = Mode.C1_ASCII;
-        next_mode = Mode.C1_ASCII;
+        current_mode = Mode.ASCII;
+        next_mode = Mode.ASCII;
 
         while (sourcePoint < length) {
 
             if (current_mode != next_mode) {
                 /* Change mode */
                 switch (next_mode) {
-                case C1_C40:
-                    data[targetPoint] = 230;
-                    targetPoint++;
+                case C40:
+                    data[targetPoint++] = 230;
                     break;
-                case C1_TEXT:
-                    data[targetPoint] = 239;
-                    targetPoint++;
+                case TEXT:
+                    data[targetPoint++] = 239;
                     break;
-                case C1_EDI:
-                    data[targetPoint] = 238;
-                    targetPoint++;
+                case EDI:
+                    data[targetPoint++] = 238;
                     break;
-                case C1_BYTE:
-                    data[targetPoint] = 231;
-                    targetPoint++;
+                case BYTE:
+                    data[targetPoint++] = 231;
                     break;
                 }
             }
 
-            if ((current_mode != Mode.C1_BYTE) && (next_mode == Mode.C1_BYTE)) {
+            if (current_mode != Mode.BYTE && next_mode == Mode.BYTE) {
                 byte_start = targetPoint;
             }
             current_mode = next_mode;
 
-            if (current_mode == Mode.C1_ASCII) { /* Step B - ASCII encodation */
-                next_mode = Mode.C1_ASCII;
+            if (capacity - targetPoint == 1 && c40_p == 0 && text_p == 0 && edi_p == 0 &&
+                (current_mode == Mode.C40 || current_mode == Mode.TEXT || current_mode == Mode.EDI)) {
+                /* A single codeword left at the end of the symbol is always ASCII, so no need to unlatch */
+                current_mode = Mode.ASCII;
+                next_mode = Mode.ASCII;
+            }
 
-                if ((length - sourcePoint) >= 21) { /* Step B1 */
-                    j = 0;
-
-                    for (i = 0; i < 21; i++) {
-                        if ((inputData[sourcePoint + i] >= '0') && (inputData[sourcePoint + i] <= '9')) {
-                            j++;
-                        }
-                    }
-
-                    if (j == 21) {
-                        next_mode = Mode.C1_DECIMAL;
-                        decimal_binary += "1111";
-                    }
-                }
-
-                if ((next_mode == Mode.C1_ASCII) && ((length - sourcePoint) >= 13)) { /* Step B2 */
-                    j = 0;
-
-                    for (i = 0; i < 13; i++) {
-                        if ((inputData[sourcePoint + i] >= '0') && (inputData[sourcePoint + i] <= '9')) {
-                            j++;
-                        }
-                    }
-
-                    if (j == 13) {
-                        latch = false;
-                        for (i = sourcePoint + 13; i < length; i++) {
-                            if (!((inputData[i] >= '0') &&
-                                    (inputData[i] <= '9'))) {
-                                latch = true;
+            if (current_mode == Mode.ASCII) { /* Step B - ASCII encodation */
+                if (isNumeric(inputData, sourcePoint, 21)) {
+                    /* Step B1: switch to decimal mode */
+                    next_mode = Mode.DECIMAL;
+                    decimal_binary.append("1111");
+                } else if (isNumeric(inputData, sourcePoint, 13) &&
+                           isNumeric(inputData, sourcePoint + 13, -1)) {
+                    /* Step B2: switch to decimal mode */
+                    next_mode = Mode.DECIMAL;
+                    decimal_binary.append("1111");
+                } else if (isNumeric(inputData, sourcePoint, 2)) {
+                    /* Step B3: encode 2 digits */
+                    data[targetPoint++] = (10 * (inputData[sourcePoint] - '0')) + (inputData[sourcePoint + 1] - '0') + 130;
+                    sourcePoint += 2;
+                } else if (inputData[sourcePoint] == FNC1 &&
+                           isNumeric(inputData, sourcePoint + 1, 15)) {
+                    /* Step B4: FNC1 switch to decimal mode */
+                    data[targetPoint++] = 236;
+                    sourcePoint++;
+                    next_mode = Mode.DECIMAL;
+                } else if (inputData[sourcePoint] == FNC1 &&
+                           isNumeric(inputData, sourcePoint + 1, 7) &&
+                           isNumeric(inputData, sourcePoint + 8, -1)) {
+                    /* Step B5: FNC1 switch to decimal mode */
+                    data[targetPoint++] = 236;
+                    sourcePoint++;
+                    next_mode = Mode.DECIMAL;
+                } else {
+                    /* Step B6: check next mode */
+                    next_mode = lookAheadTest(length, sourcePoint, current_mode);
+                    if (next_mode == Mode.ASCII) {
+                        if (inputData[sourcePoint] > 127) {
+                            /* Step B7: encode extended ASCII */
+                            data[targetPoint++] = 235; /* FNC4 */
+                            data[targetPoint++] = (inputData[sourcePoint] - 128) + 1;
+                            sourcePoint++;
+                        } else {
+                            /* Step B8: encode regular ASCII */
+                            if (inputData[sourcePoint] == FNC1) {
+                                data[targetPoint++] = 232; /* FNC1 */
+                            } else {
+                                data[targetPoint++] = inputData[sourcePoint] + 1;
                             }
-                        }
-
-                        if (!(latch)) {
-                            next_mode = Mode.C1_DECIMAL;
-                            decimal_binary += "1111";
-                        }
-                    }
-                }
-
-                if (next_mode == Mode.C1_ASCII) { /* Step B3 */
-                    isTwoDigits = false;
-                    if (sourcePoint + 1 < length) {
-                        if ((inputData[sourcePoint] >= '0') && (inputData[sourcePoint] <= '9')) {
-                            if ((inputData[sourcePoint + 1] >= '0') && (inputData[sourcePoint + 1] <= '9')) {
-                                // remaining data consists of two numeric digits
-                                data[targetPoint] = (10 * (inputData[sourcePoint] - '0'))
-                                        + (inputData[sourcePoint + 1] - '0') + 130;
-                                targetPoint++;
-                                sourcePoint += 2;
-                                isTwoDigits = true;
-                            }
-                        }
-                    }
-
-                    if (!(isTwoDigits)) {
-                        if (inputData[sourcePoint] == FNC1) {
-                            if ((length - sourcePoint) >= 15) { /* Step B4 */
-                                j = 0;
-
-                                for (i = 0; i < 15; i++) {
-                                    if ((inputData[sourcePoint + i] >= '0')
-                                            && (inputData[sourcePoint + i] <= '9')) {
-                                        j++;
-                                    }
-                                }
-
-                                if (j == 15) {
-                                    data[targetPoint] = 236; /* FNC1 and change to Decimal */
-                                    targetPoint++;
-                                    sourcePoint++;
-                                    next_mode = Mode.C1_DECIMAL;
-                                }
-                            }
-
-                            if ((length - sourcePoint) >= 7) { /* Step B5 */
-                                j = 0;
-
-                                for (i = 0; i < 7; i++) {
-                                    if ((inputData[sourcePoint + i] >= '0')
-                                            && (inputData[sourcePoint + i] <= '9')) {
-                                        j++;
-                                    }
-                                }
-
-                                if (j == 7) {
-                                    latch = false;
-                                    for (i = sourcePoint + 7; i < length; i++) {
-                                        if (!((inputData[sourcePoint + i] >= '0')
-                                                && (inputData[sourcePoint + i] <= '9'))) {
-                                            latch = true;
-                                        }
-                                    }
-
-                                    if (!(latch)) {
-                                        data[targetPoint] = 236; /* FNC1 and change to Decimal */
-                                        targetPoint++;
-                                        sourcePoint++;
-                                        next_mode = Mode.C1_DECIMAL;
-                                    }
-                                }
-                            }
-                        }
-
-                        if (next_mode == Mode.C1_ASCII) {
-
-                            /* Step B6 */
-                            next_mode = lookAheadTest(length, sourcePoint, current_mode);
-
-                            if (next_mode == Mode.C1_ASCII) {
-                                if (inputData[sourcePoint] > 127) {
-                                    /* Step B7 */
-                                    data[targetPoint] = 235;
-                                    targetPoint++; /* FNC4 */
-                                    data[targetPoint] = (inputData[sourcePoint] - 128) + 1;
-                                    targetPoint++;
-                                    sourcePoint++;
-                                } else {
-                                    /* Step B8 */
-                                    if (inputData[sourcePoint] == FNC1) {
-                                        data[targetPoint] = 232;
-                                        targetPoint++;
-                                        sourcePoint++; /* FNC1 */
-                                    } else {
-                                        data[targetPoint] = inputData[sourcePoint] + 1;
-                                        targetPoint++;
-                                        sourcePoint++;
-                                    }
-                                }
-                            }
+                            sourcePoint++;
                         }
                     }
                 }
             }
 
-            if (current_mode == Mode.C1_C40) { /* Step C - C40 encodation */
-                done = false;
-                next_mode = Mode.C1_C40;
+            if (current_mode == Mode.C40) { /* Step C - C40 encodation */
                 if (c40_p == 0) {
-                    if ((length - sourcePoint) >= 12) {
-                        j = 0;
-
-                        for (i = 0; i < 12; i++) {
-                            if ((inputData[sourcePoint + i] >= '0')
-                                    && (inputData[sourcePoint + i] <= '9')) {
-                                j++;
-                            }
-                        }
-
-                        if (j == 12) {
-                            next_mode = Mode.C1_ASCII;
-                            done = true;
-                        }
-                    }
-
-                    if ((length - sourcePoint) >= 8) {
-                        j = 0;
-
-                        for (i = 0; i < 8; i++) {
-                            if ((inputData[sourcePoint + i] >= '0')
-                                    && (inputData[sourcePoint + i] <= '9')) {
-                                j++;
-                            }
-                        }
-
-                        if ((length - sourcePoint) == 8) {
-                            latch = true;
-                        } else {
-                            latch = true;
-                            for (j = sourcePoint + 8; j < length; j++) {
-                                if ((inputData[j] <= '0') || (inputData[j] >= '9')) {
-                                    latch = false;
-                                }
-                            }
-                        }
-
-                        if ((j == 8) && latch) {
-                            next_mode = Mode.C1_ASCII;
-                            done = true;
-                        }
-                    }
-
-                    if (!(done)) {
+                    if (isNumeric(inputData, sourcePoint, 12)) {
+                        next_mode = Mode.ASCII;
+                    } else if (isNumeric(inputData, sourcePoint, 8) &&
+                               isNumeric(inputData, sourcePoint + 8, -1)) {
+                        next_mode = Mode.ASCII;
+                    } else {
                         next_mode = lookAheadTest(length, sourcePoint, current_mode);
                     }
                 }
-
-                if (next_mode != Mode.C1_C40) {
-                    data[targetPoint] = 255;
-                    targetPoint++; /* Unlatch */
+                if (next_mode != Mode.C40) {
+                    data[targetPoint++] = 255; /* Unlatch */
                 } else {
-                    if (inputData[sourcePoint] > 127) {
-                        c40_buffer[c40_p] = 1;
-                        c40_p++;
-                        c40_buffer[c40_p] = 30;
-                        c40_p++; /* Upper Shift */
+                    if (inputData[sourcePoint] == FNC1) {
+                        shift_set = 2;
+                        value = 27; /* FNC1 */
+                    } else if (inputData[sourcePoint] > 127) {
+                        c40_buffer[c40_p++] = 1;
+                        c40_buffer[c40_p++] = 30; /* Upper Shift */
                         shift_set = C40_SHIFT[inputData[sourcePoint] - 128];
                         value = C40_VALUE[inputData[sourcePoint] - 128];
                     } else {
                         shift_set = C40_SHIFT[inputData[sourcePoint]];
                         value = C40_VALUE[inputData[sourcePoint]];
                     }
-
-                    if (inputData[sourcePoint] == FNC1) {
-                        shift_set = 2;
-                        value = 27; /* FNC1 */
-                    }
-
                     if (shift_set != 0) {
-                        c40_buffer[c40_p] = shift_set - 1;
-                        c40_p++;
+                        c40_buffer[c40_p++] = shift_set - 1;
                     }
-                    c40_buffer[c40_p] = value;
-                    c40_p++;
-
-                    if (c40_p >= 3) {
-                        int iv;
-
-                        iv = (1600 * c40_buffer[0]) + (40 * c40_buffer[1])
-                                + (c40_buffer[2]) + 1;
-                        data[targetPoint] = iv / 256;
-                        targetPoint++;
-                        data[targetPoint] = iv % 256;
-                        targetPoint++;
-
+                    c40_buffer[c40_p++] = value;
+                    while (c40_p >= 3) {
+                        int iv = (1600 * c40_buffer[0]) + (40 * c40_buffer[1]) + c40_buffer[2] + 1;
+                        data[targetPoint++] = iv / 256;
+                        data[targetPoint++] = iv % 256;
                         c40_buffer[0] = c40_buffer[3];
                         c40_buffer[1] = c40_buffer[4];
                         c40_buffer[2] = c40_buffer[5];
@@ -1078,96 +955,40 @@ public class CodeOne extends Symbol {
                 }
             }
 
-            if (current_mode == Mode.C1_TEXT) { /* Step D - Text encodation */
-                done = false;
-                next_mode = Mode.C1_TEXT;
+            if (current_mode == Mode.TEXT) { /* Step D - Text encodation */
                 if (text_p == 0) {
-                    if ((length - sourcePoint) >= 12) {
-                        j = 0;
-
-                        for (i = 0; i < 12; i++) {
-                            if ((inputData[sourcePoint + i] >= '0')
-                                    && (inputData[sourcePoint + i] <= '9')) {
-                                j++;
-                            }
-                        }
-
-                        if (j == 12) {
-                            next_mode = Mode.C1_ASCII;
-                            done = true;
-                        }
-                    }
-
-                    if ((length - sourcePoint) >= 8) {
-                        j = 0;
-
-                        for (i = 0; i < 8; i++) {
-                            if ((inputData[sourcePoint + i] >= '0')
-                                    && (inputData[sourcePoint + i] <= '9')) {
-                                j++;
-                            }
-                        }
-
-                        if ((length - sourcePoint) == 8) {
-                            latch = true;
-                        } else {
-                            latch = true;
-                            for (j = sourcePoint + 8; j < length; j++) {
-                                if ((inputData[j] <= '0') || (inputData[j] >= '9')) {
-                                    latch = false;
-                                }
-                            }
-                        }
-
-                        if ((j == 8) && latch) {
-                            next_mode = Mode.C1_ASCII;
-                            done = true;
-                        }
-                    }
-
-                    if (!(done)) {
+                    if (isNumeric(inputData, sourcePoint, 12)) {
+                        next_mode = Mode.ASCII;
+                    } else if (isNumeric(inputData, sourcePoint, 8) &&
+                               isNumeric(inputData, sourcePoint + 8, -1)) {
+                        next_mode = Mode.ASCII;
+                    } else {
                         next_mode = lookAheadTest(length, sourcePoint, current_mode);
                     }
                 }
-
-                if (next_mode != Mode.C1_TEXT) {
-                    data[targetPoint] = 255;
-                    targetPoint++; /* Unlatch */
+                if (next_mode != Mode.TEXT) {
+                    data[targetPoint++] = 255; /* Unlatch */
                 } else {
-                    if (inputData[sourcePoint] > 127) {
-                        text_buffer[text_p] = 1;
-                        text_p++;
-                        text_buffer[text_p] = 30;
-                        text_p++; /* Upper Shift */
+                    if (inputData[sourcePoint] == FNC1) {
+                        shift_set = 2;
+                        value = 27; /* FNC1 */
+                    } else if (inputData[sourcePoint] > 127) {
+                        text_buffer[text_p++] = 1;
+                        text_buffer[text_p++] = 30; /* Upper Shift */
                         shift_set = TEXT_SHIFT[inputData[sourcePoint] - 128];
                         value = TEXT_VALUE[inputData[sourcePoint] - 128];
                     } else {
                         shift_set = TEXT_SHIFT[inputData[sourcePoint]];
                         value = TEXT_VALUE[inputData[sourcePoint]];
                     }
-
-                    if (inputData[sourcePoint] == FNC1) {
-                        shift_set = 2;
-                        value = 27; /* FNC1 */
-                    }
-
                     if (shift_set != 0) {
-                        text_buffer[text_p] = shift_set - 1;
-                        text_p++;
+                        text_buffer[text_p++] = shift_set - 1;
                     }
-                    text_buffer[text_p] = value;
-                    text_p++;
-
-                    if (text_p >= 3) {
-                        int iv;
-
-                        iv = (1600 * text_buffer[0]) + (40 * text_buffer[1])
-                                + (text_buffer[2]) + 1;
-                        data[targetPoint] = iv / 256;
-                        targetPoint++;
-                        data[targetPoint] = iv % 256;
-                        targetPoint++;
-
+                    text_buffer[text_p++] = value;
+                    while (text_p >= 3) {
+                        int iv = (1600 * text_buffer[0]) + (40 * text_buffer[1]) + (text_buffer[2]) + 1;
+                        data[targetPoint++] = iv / 256;
+                        data[targetPoint++] = iv % 256;
                         text_buffer[0] = text_buffer[3];
                         text_buffer[1] = text_buffer[4];
                         text_buffer[2] = text_buffer[5];
@@ -1180,63 +1001,24 @@ public class CodeOne extends Symbol {
                 }
             }
 
-            if (current_mode == Mode.C1_EDI) { /* Step E - EDI Encodation */
-
-                value = 0;
-                next_mode = Mode.C1_EDI;
+            if (current_mode == Mode.EDI) { /* Step E - EDI Encodation */
                 if (edi_p == 0) {
-                    if ((length - sourcePoint) >= 12) {
-                        j = 0;
-
-                        for (i = 0; i < 12; i++) {
-                            if ((inputData[sourcePoint + i] >= '0')
-                                    && (inputData[sourcePoint + i] <= '9')) {
-                                j++;
-                            }
-                        }
-
-                        if (j == 12) {
-                            next_mode = Mode.C1_ASCII;
-                        }
-                    }
-
-                    if ((length - sourcePoint) >= 8) {
-                        j = 0;
-
-                        for (i = 0; i < 8; i++) {
-                            if ((inputData[sourcePoint + i] >= '0') &&
-                                    (inputData[sourcePoint + i] <= '9')) {
-                                j++;
-                            }
-                        }
-
-                        if ((length - sourcePoint) == 8) {
-                            latch = true;
-                        } else {
-                            latch = true;
-                            for (j = sourcePoint + 8; j < length; j++) {
-                                if ((inputData[j] <= '0') || (inputData[j] >= '9')) {
-                                    latch = false;
-                                }
-                            }
-                        }
-
-                        if ((j == 8) && latch) {
-                            next_mode = Mode.C1_ASCII;
-                        }
-                    }
-
-                    if (!((isEdiEncodable(inputData[sourcePoint])
-                            && isEdiEncodable(inputData[sourcePoint + 1]))
-                            && isEdiEncodable(inputData[sourcePoint + 2]))) {
-                        next_mode = Mode.C1_ASCII;
+                    if (isNumeric(inputData, sourcePoint, 12)) {
+                        next_mode = Mode.ASCII;
+                    } else if (isNumeric(inputData, sourcePoint, 8) &&
+                               isNumeric(inputData, sourcePoint + 8, -1)) {
+                        next_mode = Mode.ASCII;
+                    } else if (length - sourcePoint < 3 ||
+                               !isEdiEncodable(inputData[sourcePoint]) ||
+                               !isEdiEncodable(inputData[sourcePoint + 1]) ||
+                               !isEdiEncodable(inputData[sourcePoint + 2])) {
+                        next_mode = Mode.ASCII;
                     }
                 }
-
-                if (next_mode != Mode.C1_EDI) {
-                    data[targetPoint] = 255;
-                    targetPoint++; /* Unlatch */
+                if (next_mode != Mode.EDI) {
+                    data[targetPoint++] = 255; /* Unlatch */
                 } else {
+                    value = 0;
                     if (inputData[sourcePoint] == 13) {
                         value = 0;
                     }
@@ -1249,26 +1031,17 @@ public class CodeOne extends Symbol {
                     if (inputData[sourcePoint] == ' ') {
                         value = 3;
                     }
-                    if ((inputData[sourcePoint] >= '0') && (inputData[sourcePoint] <= '9')) {
+                    if (inputData[sourcePoint] >= '0' && inputData[sourcePoint] <= '9') {
                         value = inputData[sourcePoint] - '0' + 4;
                     }
-                    if ((inputData[sourcePoint] >= 'A') && (inputData[sourcePoint] <= 'Z')) {
+                    if (inputData[sourcePoint] >= 'A' && inputData[sourcePoint] <= 'Z') {
                         value = inputData[sourcePoint] - 'A' + 14;
                     }
-
-                    edi_buffer[edi_p] = value;
-                    edi_p++;
-
-                    if (edi_p >= 3) {
-                        int iv;
-
-                        iv = (1600 * edi_buffer[0]) + (40 * edi_buffer[1])
-                                + (edi_buffer[2]) + 1;
-                        data[targetPoint] = iv / 256;
-                        targetPoint++;
-                        data[targetPoint] = iv % 256;
-                        targetPoint++;
-
+                    edi_buffer[edi_p++] = value;
+                    while (edi_p >= 3) {
+                        int iv = (1600 * edi_buffer[0]) + (40 * edi_buffer[1]) + edi_buffer[2] + 1;
+                        data[targetPoint++] = iv / 256;
+                        data[targetPoint++] = iv % 256;
                         edi_buffer[0] = edi_buffer[3];
                         edi_buffer[1] = edi_buffer[4];
                         edi_buffer[2] = edi_buffer[5];
@@ -1281,155 +1054,108 @@ public class CodeOne extends Symbol {
                 }
             }
 
-            if (current_mode == Mode.C1_DECIMAL) { /* Step F - Decimal encodation */
+            if (current_mode == Mode.DECIMAL) { /* Step F - Decimal encodation */
 
-                next_mode = Mode.C1_DECIMAL;
-
-                data_left = length - sourcePoint;
-                decimal_count = 0;
-
-                if (data_left >= 1) {
-                    if ((inputData[sourcePoint] >= '0') && (inputData[sourcePoint] <= '9')) {
-                        decimal_count = 1;
-                    }
+                int data_left = length - sourcePoint;
+                int decimal_count = 0;
+                if (data_left >= 1 && inputData[sourcePoint] >= '0' && inputData[sourcePoint] <= '9') {
+                    decimal_count = 1;
                 }
-                if (data_left >= 2) {
-                    if ((decimal_count == 1) && ((inputData[sourcePoint + 1] >= '0')
-                            && (inputData[sourcePoint + 1] <= '9'))) {
-                        decimal_count = 2;
-                    }
+                if (data_left >= 2 && decimal_count == 1 && inputData[sourcePoint + 1] >= '0' && inputData[sourcePoint + 1] <= '9') {
+                    decimal_count = 2;
                 }
-                if (data_left >= 3) {
-                    if ((decimal_count == 2) && ((inputData[sourcePoint + 2] >= '0')
-                            && (inputData[sourcePoint + 2] <= '9'))) {
-                        decimal_count = 3;
-                    }
+                if (data_left >= 3 && decimal_count == 2 && inputData[sourcePoint + 2] >= '0' && inputData[sourcePoint + 2] <= '9') {
+                    decimal_count = 3;
                 }
 
-                if (decimal_count != 3) {
+                if (decimal_count == 3) {
 
-                    /* Finish Decimal mode and go back to ASCII */
-
-                    decimal_binary += "111111"; /* Unlatch */
-
-                    target_count = 3;
-                    if (decimal_binary.length() <= 16) {
-                        target_count = 2;
-                    }
-                    if (decimal_binary.length() <= 8) {
-                        target_count = 1;
-                    }
-                    bits_left_in_byte = (8 * target_count) - decimal_binary.length();
-                    if (bits_left_in_byte == 8) {
-                        bits_left_in_byte = 0;
-                    }
-
-                    if (bits_left_in_byte == 2) {
-                        decimal_binary += "01";
-                    }
-
-                    if ((bits_left_in_byte == 4) || (bits_left_in_byte == 6)) {
-                        if (decimal_count >= 1) {
-                            sub_value = inputData[sourcePoint] - '0' + 1;
-
-                            for (i = 0x08; i > 0; i = i >> 1) {
-                                if ((sub_value & i) != 0) {
-                                    decimal_binary += "1";
-                                } else {
-                                    decimal_binary += "0";
-                                }
-                            }
-                            sourcePoint++;
-                        } else {
-                            decimal_binary += "1111";
-                        }
-                    }
-
-                    if (bits_left_in_byte == 6) {
-                        decimal_binary += "01";
-                    }
-
-                    /* Binary buffer is full - transfer to data */
-                    if (target_count >= 1) {
-                        for(i = 0; i < 8; i++) {
-                            if(decimal_binary.charAt(i) == '1') {
-                                data[targetPoint] += 128 >> i;
-                            }
-                        }
-                        targetPoint++;
-                    }
-                    if (target_count >= 2) {
-                        for(i = 0; i < 8; i++) {
-                            if(decimal_binary.charAt(8 + i) == '1') {
-                                data[targetPoint] += 128 >> i;
-                            }
-
-                        }
-                        targetPoint++;
-                    }
-                    if (target_count == 3) {
-                        for(i = 0; i < 8; i++) {
-                            if(decimal_binary.charAt(16 + i) == '1') {
-                                data[targetPoint] += 128 >> i;
-                            }
-
-                        }
-                        targetPoint++;
-                    }
-
-                    next_mode = Mode.C1_ASCII;
-                } else {
                     /* There are three digits - convert the value to binary */
                     value = (100 * (inputData[sourcePoint] - '0'))
                             + (10 * (inputData[sourcePoint + 1] - '0'))
                             + (inputData[sourcePoint + 2] - '0') + 1;
 
-                    for (i = 0x200; i > 0; i = i >> 1) {
+                    for (i = 0b10_0000_0000; i > 0; i >>= 1) {
                         if ((value & i) != 0) {
-                            decimal_binary += "1";
+                            decimal_binary.append('1');
                         } else {
-                            decimal_binary += "0";
+                            decimal_binary.append('0');
                         }
                     }
                     sourcePoint += 3;
-                }
 
-                if (decimal_binary.length() >= 24) {
-                    /* Binary buffer is full - transfer to data */
-                    for(i = 0; i < 8; i++) {
+                    /* If binary buffer is full, transfer to data */
+                    if (decimal_binary.length() >= 24) {
+                        for (i = 0; i < 8; i++) {
+                            if (decimal_binary.charAt(i) == '1') {
+                                data[targetPoint] += 128 >> i;
+                            }
+                            if (decimal_binary.charAt(8 + i) == '1') {
+                                data[targetPoint + 1] += 128 >> i;
+                            }
+                            if (decimal_binary.charAt(16 + i) == '1') {
+                                data[targetPoint + 2] += 128 >> i;
+                            }
+                        }
+                        targetPoint += 3;
+                        decimal_binary.delete(0, 24);
+                    }
+
+                } else {
+
+                    /* Zero or one or two digits are left over; finish Decimal mode and go back to ASCII */
+
+                    if (8 * (capacity - targetPoint) - decimal_binary.length() > 8) {
+                        decimal_binary.append("111111"); /* Unlatch (not needed in last codeword) */
+                    }
+
+                    target_count = (decimal_binary.length() + 7) / 8; // round up to whole bytes
+                    bits_left_in_byte = (8 * target_count) - decimal_binary.length();
+
+                    if (bits_left_in_byte == 2) {
+                        decimal_binary.append("01"); // leftover bits pad
+                    }
+
+                    if (bits_left_in_byte == 4 || bits_left_in_byte == 6) {
+                        if (decimal_count >= 1) {
+                            sub_value = inputData[sourcePoint] - '0' + 1;
+                            for (i = 0b1000; i > 0; i >>= 1) {
+                                if ((sub_value & i) != 0) {
+                                    decimal_binary.append('1');
+                                } else {
+                                    decimal_binary.append('0');
+                                }
+                            }
+                            sourcePoint++;
+                        } else {
+                            decimal_binary.append("1111"); // no final digit
+                        }
+                    }
+
+                    if (bits_left_in_byte == 6) {
+                        decimal_binary.append("01"); // leftover bits pad
+                    }
+
+                    /* Transfer remaining bits to data */
+                    for (i = 0; i < decimal_binary.length(); i++) {
                         if (decimal_binary.charAt(i) == '1') {
-                            data[targetPoint] += 128 >> i;
+                            data[targetPoint + (i / 8)] += 0b10000000 >> (i % 8);
                         }
-
-                        if (decimal_binary.charAt(8 + i) == '1') {
-                            data[targetPoint + 1] += 128 >> i;
-                        }
-
-                        if (decimal_binary.charAt(16 + i) == '1') {
-                            data[targetPoint + 2] += 128 >> i;
-                        }
-
                     }
-                    targetPoint += 3;
 
-                    if (decimal_binary.length() > 24) {
-                        decimal_binary = decimal_binary.substring(24);
-                    }
+                    targetPoint += target_count;
+                    decimal_binary.setLength(0);
+                    next_mode = Mode.ASCII;
                 }
             }
 
-            if (current_mode == Mode.C1_BYTE) {
-                next_mode = Mode.C1_BYTE;
-
+            if (current_mode == Mode.BYTE) {
                 if (inputData[sourcePoint] == FNC1) {
-                    next_mode = Mode.C1_ASCII;
-                } else {
-                    if (inputData[sourcePoint] <= 127) {
-                        next_mode = lookAheadTest(length, sourcePoint, current_mode);
-                    }
+                    next_mode = Mode.ASCII;
+                } else if (inputData[sourcePoint] <= 127) {
+                    next_mode = lookAheadTest(length, sourcePoint, current_mode);
                 }
-
-                if (next_mode != Mode.C1_BYTE) {
+                if (next_mode != Mode.BYTE) {
                     /* Insert byte field length */
                     if ((targetPoint - byte_start) <= 249) {
                         for (i = targetPoint; i >= byte_start; i--) {
@@ -1446,137 +1172,97 @@ public class CodeOne extends Symbol {
                         targetPoint += 2;
                     }
                 } else {
-                    data[targetPoint] = inputData[sourcePoint];
-                    targetPoint++;
+                    data[targetPoint++] = inputData[sourcePoint];
                     sourcePoint++;
                 }
             }
 
-            if (targetPoint > 1480) {
-                /* Data is too large for symbol */
-                throw OkapiInputException.inputTooLong();
+            if (targetPoint > capacity) {
+                return targetPoint; // data does not fit
             }
-        }
+
+        } // end while loop
+
+        Mode finalMode = next_mode;
 
         /* Empty buffers */
         if (c40_p == 2) {
-            int iv;
-
             c40_buffer[2] = 1;
-            iv = (1600 * c40_buffer[0]) + (40 * c40_buffer[1])
-                    + (c40_buffer[2]) + 1;
-            data[targetPoint] = iv / 256;
-            targetPoint++;
-            data[targetPoint] = iv % 256;
-            targetPoint++;
-            data[targetPoint] = 255;
-            targetPoint++; /* Unlatch */
+            int iv = (1600 * c40_buffer[0]) + (40 * c40_buffer[1]) + c40_buffer[2] + 1;
+            data[targetPoint++] = iv / 256;
+            data[targetPoint++] = iv % 256;
         }
         if (c40_p == 1) {
-            int iv;
-
             c40_buffer[1] = 1;
             c40_buffer[2] = 31; /* Pad */
-            iv = (1600 * c40_buffer[0]) + (40 * c40_buffer[1])
-                    + (c40_buffer[2]) + 1;
-            data[targetPoint] = iv / 256;
-            targetPoint++;
-            data[targetPoint] = iv % 256;
-            targetPoint++;
-            data[targetPoint] = 255;
-            targetPoint++; /* Unlatch */
+            int iv = (1600 * c40_buffer[0]) + (40 * c40_buffer[1]) + c40_buffer[2] + 1;
+            data[targetPoint++] = iv / 256;
+            data[targetPoint++] = iv % 256;
         }
         if (text_p == 2) {
-            int iv;
-
             text_buffer[2] = 1;
-            iv = (1600 * text_buffer[0]) + (40 * text_buffer[1])
-                    + (text_buffer[2]) + 1;
-            data[targetPoint] = iv / 256;
-            targetPoint++;
-            data[targetPoint] = iv % 256;
-            targetPoint++;
-            data[targetPoint] = 255;
-            targetPoint++; /* Unlatch */
+            int iv = (1600 * text_buffer[0]) + (40 * text_buffer[1]) + text_buffer[2] + 1;
+            data[targetPoint++] = iv / 256;
+            data[targetPoint++] = iv % 256;
         }
         if (text_p == 1) {
-            int iv;
-
             text_buffer[1] = 1;
             text_buffer[2] = 31; /* Pad */
-            iv = (1600 * text_buffer[0]) + (40 * text_buffer[1])
-                    + (text_buffer[2]) + 1;
-            data[targetPoint] = iv / 256;
-            targetPoint++;
-            data[targetPoint] = iv % 256;
-            targetPoint++;
-            data[targetPoint] = 255;
-            targetPoint++; /* Unlatch */
+            int iv = (1600 * text_buffer[0]) + (40 * text_buffer[1]) + text_buffer[2] + 1;
+            data[targetPoint++] = iv / 256;
+            data[targetPoint++] = iv % 256;
         }
 
-        if (current_mode == Mode.C1_DECIMAL) {
+        if ((finalMode == Mode.C40 || finalMode == Mode.TEXT || finalMode == Mode.EDI) &&
+            capacity - targetPoint >= 2) {
+            data[targetPoint++] = 255; /* Unlatch (not needed if only one codeword left) */
+        }
+
+        if (finalMode == Mode.DECIMAL) {
             /* Finish Decimal mode and go back to ASCII */
 
-            decimal_binary += "111111"; /* Unlatch */
+            if (8 * (capacity - targetPoint) - decimal_binary.length() > 8) {
+                decimal_binary.append("111111"); /* Unlatch, not needed in last codeword */
+            }
 
-            target_count = 3;
-            if (decimal_binary.length() <= 16) {
-                target_count = 2;
-            }
-            if (decimal_binary.length() <= 8) {
-                target_count = 1;
-            }
+            target_count = (decimal_binary.length() + 7) / 8; // round up to whole bytes
             bits_left_in_byte = (8 * target_count) - decimal_binary.length();
-            if (bits_left_in_byte == 8) {
-                bits_left_in_byte = 0;
-            }
 
             if (bits_left_in_byte == 2) {
-                decimal_binary += "01";
+                decimal_binary.append("01"); // leftover bits pad
             }
 
-            if ((bits_left_in_byte == 4) || (bits_left_in_byte == 6)) {
-                decimal_binary += "1111";
+            if (bits_left_in_byte == 4 || bits_left_in_byte == 6) {
+                decimal_binary.append("1111"); // no final digit
             }
 
             if (bits_left_in_byte == 6) {
-                decimal_binary += "01";
+                decimal_binary.append("01"); // leftover bits pad
             }
 
-            /* Binary buffer is full - transfer to data */
-            if (target_count >= 1) {
-                for(i = 0; i < 8; i++) {
-                    if(decimal_binary.charAt(i) == '1') {
-                        data[targetPoint] += 128 >> i;
-                    }
+            /* Transfer remaining bits to data */
+            for (i = 0; i < decimal_binary.length(); i++) {
+                if (decimal_binary.charAt(i) == '1') {
+                    data[targetPoint + (i / 8)] += 0b10000000 >> (i % 8);
                 }
-                targetPoint++;
             }
-            if (target_count >= 2) {
-                for(i = 0; i < 8; i++) {
-                    if(decimal_binary.charAt(8 + i) == '1') {
-                        data[targetPoint] += 128 >> i;
-                    }
-                }
-                targetPoint++;
-            }
-            if (target_count == 3) {
-                for(i = 0; i < 8; i++) {
-                    if(decimal_binary.charAt(16 + i) == '1') {
-                        data[targetPoint] += 128 >> i;
-                    }
-                }
-                targetPoint++;
-            }
+
+            targetPoint += target_count;
         }
 
-        if (current_mode == Mode.C1_BYTE) {
+        if (finalMode == Mode.BYTE) {
             /* Insert byte field length */
             if ((targetPoint - byte_start) <= 249) {
                 for (i = targetPoint; i >= byte_start; i--) {
                     data[i + 1] = data[i];
                 }
                 data[byte_start] = (targetPoint - byte_start);
+                targetPoint++;
+            } else if (targetPoint + 1 == capacity) {
+                for (i = targetPoint; i >= byte_start; i--) {
+                    data[i + 1] = data[i];
+                }
+                data[byte_start] = 0; /* Field takes up the rest of the symbol */
                 targetPoint++;
             } else {
                 for (i = targetPoint; i >= byte_start; i--) {
@@ -1588,24 +1274,17 @@ public class CodeOne extends Symbol {
             }
         }
 
-        /* Re-check length of data */
-        if (targetPoint > 1480) {
-            /* Data is too large for symbol */
-            throw OkapiInputException.inputTooLong();
-        }
-
         return targetPoint;
     }
 
-    private Mode lookAheadTest(int sourcelen, int position,
-            Mode current_mode) {
+    private Mode lookAheadTest(int sourcelen, int position, Mode current_mode) {
         double ascii_count, c40_count, text_count, edi_count, byte_count;
         int reduced_char;
         int done, best_count, sp;
         Mode best_scheme;
 
         /* Step J */
-        if (current_mode == Mode.C1_ASCII) {
+        if (current_mode == Mode.ASCII) {
             ascii_count = 0.0;
             c40_count = 1.0;
             text_count = 1.0;
@@ -1620,31 +1299,30 @@ public class CodeOne extends Symbol {
         }
 
         switch (current_mode) {
-        case C1_C40:
+        case C40:
             c40_count = 0.0;
             break;
-        case C1_TEXT:
+        case TEXT:
             text_count = 0.0;
             break;
-        case C1_BYTE:
+        case BYTE:
             byte_count = 0.0;
             break;
-        case C1_EDI:
+        case EDI:
             edi_count = 0.0;
             break;
         }
 
-        for (sp = position;
-        (sp < sourcelen) && (sp <= (position + 8)); sp++) {
+        for (sp = position; sp < sourcelen && sp <= (position + 8); sp++) {
 
             if (inputData[sp] <= 127) {
                 reduced_char = inputData[sp];
             } else {
-                reduced_char = inputData[sp] - 127;
+                reduced_char = inputData[sp] - 128;
             }
 
             /* Step L */
-            if ((inputData[sp] >= '0') && (inputData[sp] <= '9')) {
+            if (inputData[sp] >= '0' && inputData[sp] <= '9') {
                 ascii_count += 0.5;
             } else {
                 ascii_count = roundUpToNextInteger(ascii_count);
@@ -1661,11 +1339,11 @@ public class CodeOne extends Symbol {
                 c40_count += (2.0 / 3.0);
                 done = 1;
             }
-            if ((reduced_char >= '0') && (reduced_char <= '9')) {
+            if (reduced_char >= '0' && reduced_char <= '9') {
                 c40_count += (2.0 / 3.0);
                 done = 1;
             }
-            if ((reduced_char >= 'A') && (reduced_char <= 'Z')) {
+            if (reduced_char >= 'A' && reduced_char <= 'Z') {
                 c40_count += (2.0 / 3.0);
                 done = 1;
             }
@@ -1682,11 +1360,11 @@ public class CodeOne extends Symbol {
                 text_count += (2.0 / 3.0);
                 done = 1;
             }
-            if ((reduced_char >= '0') && (reduced_char <= '9')) {
+            if (reduced_char >= '0' && reduced_char <= '9') {
                 text_count += (2.0 / 3.0);
                 done = 1;
             }
-            if ((reduced_char >= 'a') && (reduced_char <= 'z')) {
+            if (reduced_char >= 'a' && reduced_char <= 'z') {
                 text_count += (2.0 / 3.0);
                 done = 1;
             }
@@ -1737,7 +1415,6 @@ public class CodeOne extends Symbol {
             } else {
                 byte_count += 1.0;
             }
-
         }
 
         ascii_count = roundUpToNextInteger(ascii_count);
@@ -1745,29 +1422,30 @@ public class CodeOne extends Symbol {
         text_count = roundUpToNextInteger(text_count);
         edi_count = roundUpToNextInteger(edi_count);
         byte_count = roundUpToNextInteger(byte_count);
-        best_scheme = Mode.C1_ASCII;
+        best_scheme = current_mode; // no change unless another mode wins
 
         if (sp == sourcelen) {
             /* Step K */
             best_count = (int) edi_count;
+            best_scheme = Mode.EDI;
 
             if (text_count <= best_count) {
                 best_count = (int) text_count;
-                best_scheme = Mode.C1_TEXT;
+                best_scheme = Mode.TEXT;
             }
 
             if (c40_count <= best_count) {
                 best_count = (int) c40_count;
-                best_scheme = Mode.C1_C40;
+                best_scheme = Mode.C40;
             }
 
             if (ascii_count <= best_count) {
                 best_count = (int) ascii_count;
-                best_scheme = Mode.C1_ASCII;
+                best_scheme = Mode.ASCII;
             }
 
             if (byte_count <= best_count) {
-                best_scheme = Mode.C1_BYTE;
+                best_scheme = Mode.BYTE;
             }
         } else {
             /* Step Q */
@@ -1776,20 +1454,20 @@ public class CodeOne extends Symbol {
                     && (edi_count + 1.0 <= c40_count))
                     && ((edi_count + 1.0 <= byte_count)
                     && (edi_count + 1.0 <= text_count))) {
-                best_scheme = Mode.C1_EDI;
+                best_scheme = Mode.EDI;
             }
 
             if ((c40_count + 1.0 <= ascii_count)
                     && (c40_count + 1.0 <= text_count)) {
 
                 if (c40_count < edi_count) {
-                    best_scheme = Mode.C1_C40;
+                    best_scheme = Mode.C40;
                 } else {
                     if (c40_count == edi_count) {
                         if (preferEdi(sourcelen, position)) {
-                            best_scheme = Mode.C1_EDI;
+                            best_scheme = Mode.EDI;
                         } else {
-                            best_scheme = Mode.C1_C40;
+                            best_scheme = Mode.C40;
                         }
                     }
                 }
@@ -1799,87 +1477,76 @@ public class CodeOne extends Symbol {
                     && (text_count + 1.0 <= c40_count))
                     && ((text_count + 1.0 <= byte_count)
                     && (text_count + 1.0 <= edi_count))) {
-                best_scheme = Mode.C1_TEXT;
+                best_scheme = Mode.TEXT;
             }
 
             if (((ascii_count + 1.0 <= byte_count)
                     && (ascii_count + 1.0 <= c40_count))
                     && ((ascii_count + 1.0 <= text_count)
                     && (ascii_count + 1.0 <= edi_count))) {
-                best_scheme = Mode.C1_ASCII;
+                best_scheme = Mode.ASCII;
             }
 
             if (((byte_count + 1.0 <= ascii_count)
                     && (byte_count + 1.0 <= c40_count))
                     && ((byte_count + 1.0 <= text_count)
                     && (byte_count + 1.0 <= edi_count))) {
-                best_scheme = Mode.C1_BYTE;
+                best_scheme = Mode.BYTE;
             }
+        }
+
+        if (best_scheme == Mode.BYTE && inputData[position] == FNC1) {
+            best_scheme = Mode.ASCII; // cannot encode FNC1 in byte mode
         }
 
         return best_scheme;
     }
 
-    private double roundUpToNextInteger(double input) {
-        double fraction, output;
-
-        fraction = input - (int) input;
-        if (fraction > 0.01) {
-            output = (input - fraction) + 1.0;
-        } else {
-            output = input;
-        }
-
-        return output;
+    private static double roundUpToNextInteger(double input) {
+        return Math.ceil(input - 0.01); // ignore very small floating point errors
     }
 
+    /** Step Q4b: checks whether an EDI terminator or separator occurs before the first non-EDI character. */
     private boolean preferEdi(int sourcelen, int position) {
-        int i;
-
-        for (i = position; isEdiEncodable(inputData[position + i])
-                && ((position + i) < sourcelen); i++);
-
-        if ((position + i) == sourcelen) {
-            /* Reached end of input */
-            return false;
+        for (int i = position; i < sourcelen; i++) {
+            int c = inputData[i];
+            if (c == '\r' || c == '*' || c == '>') {
+                return true;
+            } else if (!isEdiEncodable(c)) {
+                return false;
+            }
         }
-
-        if (inputData[position + i - 1] == 13) {
-            return true;
-        }
-        if (inputData[position + i - 1] == '*') {
-            return true;
-        }
-        if (inputData[position + i - 1] == '>') {
-            return true;
-        }
-
         return false;
     }
 
-    private boolean isEdiEncodable(int input) {
-        boolean result = false;
+    private static boolean isEdiEncodable(int c) {
+        return (c >= '0' && c <= '9') ||
+               (c >= 'A' && c <= 'Z') ||
+               (c == ' ') ||
+               (c == '>') ||
+               (c == '*') ||
+               (c == '\r');
+    }
 
-        if (input == 13) {
-            result = true;
-        }
-        if (input == '*') {
-            result = true;
-        }
-        if (input == '>') {
-            result = true;
-        }
-        if (input == ' ') {
-            result = true;
-        }
-        if ((input >= '0') && (input <= '9')) {
-            result = true;
-        }
-        if ((input >= 'A') && (input <= 'Z')) {
-            result = true;
+    private static boolean isNumeric(int[] data, int start, int length) {
+
+        int max;
+        if (length == -1) {
+            max = data.length;
+        } else {
+            max = start + length;
+            if (max > data.length) {
+                return false;
+            }
         }
 
-        return result;
+        for (int i = start; i < max; i++) {
+            if (data[i] < '0' || data[i] > '9') {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void plotCentralFinder(int start_row, int row_count, int full_rows) {

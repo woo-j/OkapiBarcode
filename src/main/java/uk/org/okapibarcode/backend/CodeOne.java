@@ -117,14 +117,6 @@ public class CodeOne extends Symbol {
         1, 1, 1, 1, 1, 2, 4, 8
     };
 
-    private static final int[] C1_DATA_BLOCKS = {
-        10, 19, 44, 91, 182, 185, 183, 185
-    };
-
-    private static final int[] C1_ECC_BLOCKS = {
-        10, 16, 26, 44, 70, 70, 70, 70
-    };
-
     private static final int[] C1_GRID_WIDTH = {
         4, 5, 7, 9, 12, 17, 22, 30
     };
@@ -143,9 +135,9 @@ public class CodeOne extends Symbol {
 
     // internal state calculated during encoding
 
-    private int[] data = new int[1500];
-    private int[][] datagrid = new int[136][120];
-    private boolean[][] outputGrid = new boolean[148][134];
+    private int[] data;
+    private boolean[][] dataGrid;
+    private boolean[][] outputGrid;
 
     /**
      * Creates a new instance.
@@ -183,19 +175,17 @@ public class CodeOne extends Symbol {
     @Override
     protected void encode() {
 
-        int size, i, j, data_blocks, ecc_per_block;
+        int size, i, j, blocks, data_per_block, ecc_per_block;
         int row, col;
         int sub_version = 0;
         int codewords;
-        int[] ecc = new int[600];
-        int[] stream = new int[2100];
-        int block_width;
+        int grid_width, grid_height;
         int length = content.length();
         int data_length;
         int data_cw, ecc_cw, pad_cw;
-        int[] sub_data = new int[190];
 
-        if (!content.matches("[\u0000-\u00FF]*")) {
+        inputData = toBytes(content, StandardCharsets.ISO_8859_1);
+        if (inputData == null) {
             throw OkapiInputException.invalidCharactersInInput();
         }
 
@@ -223,19 +213,20 @@ public class CodeOne extends Symbol {
                 /* Version S-10 */
                 sub_version = 1;
                 codewords = 4;
-                block_width = 2;
+                grid_width = 2;
             } else if (length <= 12) {
                 /* Version S-20 */
                 sub_version = 2;
                 codewords = 8;
-                block_width = 4;
+                grid_width = 4;
             } else {
                 /* Version S-30 */
                 sub_version = 3;
                 codewords = 12;
-                block_width = 6;
+                grid_width = 6;
             }
 
+            data = new int[codewords];
             long val = Long.parseLong(content) + 1;
             for (i = 0; i < codewords; i++) {
                 data[codewords - i - 1] = (int) ((val >>> (5 * i)) & 0b11111);
@@ -251,55 +242,31 @@ public class CodeOne extends Symbol {
             infoLine("Pad Codeword Count: 0");
             infoLine("ECC Codeword Count: ", codewords);
 
+            int[] stream = Arrays.copyOf(data, codewords * 2);
             for (i = 0; i < codewords; i++) {
-                stream[i] = data[i];
                 stream[i + codewords] = result[codewords - i - 1];
             }
 
-            for (i = 0; i < 136; i++) {
-                for (j = 0; j < 120; j++) {
-                    datagrid[i][j] = '0';
-                }
-            }
+            dataGrid = new boolean[4][grid_width * 5];
 
             i = 0;
             for (row = 0; row < 2; row++) {
-                for (col = 0; col < block_width; col++) {
-                    if ((stream[i] & 0x10) != 0) {
-                        datagrid[row * 2][col * 5] = '1';
-                    }
-                    if ((stream[i] & 0x08) != 0) {
-                        datagrid[row * 2][(col * 5) + 1] = '1';
-                    }
-                    if ((stream[i] & 0x04) != 0) {
-                        datagrid[row * 2][(col * 5) + 2] = '1';
-                    }
-                    if ((stream[i] & 0x02) != 0) {
-                        datagrid[(row * 2) + 1][col * 5] = '1';
-                    }
-                    if ((stream[i] & 0x01) != 0) {
-                        datagrid[(row * 2) + 1][(col * 5) + 1] = '1';
-                    }
-                    if ((stream[i + 1] & 0x10) != 0) {
-                        datagrid[row * 2][(col * 5) + 3] = '1';
-                    }
-                    if ((stream[i + 1] & 0x08) != 0) {
-                        datagrid[row * 2][(col * 5) + 4] = '1';
-                    }
-                    if ((stream[i + 1] & 0x04) != 0) {
-                        datagrid[(row * 2) + 1][(col * 5) + 2] = '1';
-                    }
-                    if ((stream[i + 1] & 0x02) != 0) {
-                        datagrid[(row * 2) + 1][(col * 5) + 3] = '1';
-                    }
-                    if ((stream[i + 1] & 0x01) != 0) {
-                        datagrid[(row * 2) + 1][(col * 5) + 4] = '1';
-                    }
+                for (col = 0; col < grid_width; col++) {
+                    dataGrid[row * 2][col * 5] = ((stream[i] & 0x10) != 0);
+                    dataGrid[row * 2][(col * 5) + 1] = ((stream[i] & 0x08) != 0);
+                    dataGrid[row * 2][(col * 5) + 2] = ((stream[i] & 0x04) != 0);
+                    dataGrid[(row * 2) + 1][col * 5] = ((stream[i] & 0x02) != 0);
+                    dataGrid[(row * 2) + 1][(col * 5) + 1] = ((stream[i] & 0x01) != 0);
+                    dataGrid[row * 2][(col * 5) + 3] = ((stream[i + 1] & 0x10) != 0);
+                    dataGrid[row * 2][(col * 5) + 4] = ((stream[i + 1] & 0x08) != 0);
+                    dataGrid[(row * 2) + 1][(col * 5) + 2] = ((stream[i + 1] & 0x04) != 0);
+                    dataGrid[(row * 2) + 1][(col * 5) + 3] = ((stream[i + 1] & 0x02) != 0);
+                    dataGrid[(row * 2) + 1][(col * 5) + 4] = ((stream[i + 1] & 0x01) != 0);
                     i += 2;
                 }
             }
 
-            infoLine("Grid Size: " + block_width + " X " + 2);
+            infoLine("Grid Size: " + grid_width + " X 2");
 
             size = 9;
             rowCount = 8;
@@ -313,20 +280,20 @@ public class CodeOne extends Symbol {
             sub_version = 1;
             data_cw = 10;
             ecc_cw = 10;
-            block_width = 4;
+            grid_width = 4;
             data_length = encodeAsCode1Data(data_cw);
             if (data_length > data_cw) {
                 sub_version = 2;
                 data_cw = 24;
                 ecc_cw = 16;
-                block_width = 8;
+                grid_width = 8;
                 data_length = encodeAsCode1Data(data_cw);
             }
             if (data_length > data_cw) {
                 sub_version = 3;
                 data_cw = 38;
                 ecc_cw = 22;
-                block_width = 12;
+                grid_width = 12;
                 data_length = encodeAsCode1Data(data_cw);
             }
             if (data_length > data_cw) {
@@ -351,51 +318,29 @@ public class CodeOne extends Symbol {
             infoLine("ECC Codeword Count: ", ecc_cw);
 
             /* "Stream" combines data and error correction data */
-            for (i = 0; i < data_cw; i++) {
-                stream[i] = data[i];
-            }
+            int[] stream = Arrays.copyOf(data, data_cw + ecc_cw);
             for (i = 0; i < ecc_cw; i++) {
                 stream[data_cw + i] = result[ecc_cw - i - 1];
             }
 
-            for (i = 0; i < 136; i++) {
-                for (j = 0; j < 120; j++) {
-                    datagrid[i][j] = '0';
-                }
-            }
+            dataGrid = new boolean[10][grid_width * 4];
 
             i = 0;
             for (row = 0; row < 5; row++) {
-                for (col = 0; col < block_width; col++) {
-                    if ((stream[i] & 0x80) != 0) {
-                        datagrid[row * 2][col * 4] = '1';
-                    }
-                    if ((stream[i] & 0x40) != 0) {
-                        datagrid[row * 2][(col * 4) + 1] = '1';
-                    }
-                    if ((stream[i] & 0x20) != 0) {
-                        datagrid[row * 2][(col * 4) + 2] = '1';
-                    }
-                    if ((stream[i] & 0x10) != 0) {
-                        datagrid[row * 2][(col * 4) + 3] = '1';
-                    }
-                    if ((stream[i] & 0x08) != 0) {
-                        datagrid[(row * 2) + 1][col * 4] = '1';
-                    }
-                    if ((stream[i] & 0x04) != 0) {
-                        datagrid[(row * 2) + 1][(col * 4) + 1] = '1';
-                    }
-                    if ((stream[i] & 0x02) != 0) {
-                        datagrid[(row * 2) + 1][(col * 4) + 2] = '1';
-                    }
-                    if ((stream[i] & 0x01) != 0) {
-                        datagrid[(row * 2) + 1][(col * 4) + 3] = '1';
-                    }
+                for (col = 0; col < grid_width; col++) {
+                    dataGrid[row * 2][col * 4] = ((stream[i] & 0x80) != 0);
+                    dataGrid[row * 2][(col * 4) + 1] = ((stream[i] & 0x40) != 0);
+                    dataGrid[row * 2][(col * 4) + 2] = ((stream[i] & 0x20) != 0);
+                    dataGrid[row * 2][(col * 4) + 3] = ((stream[i] & 0x10) != 0);
+                    dataGrid[(row * 2) + 1][col * 4] = ((stream[i] & 0x08) != 0);
+                    dataGrid[(row * 2) + 1][(col * 4) + 1] = ((stream[i] & 0x04) != 0);
+                    dataGrid[(row * 2) + 1][(col * 4) + 2] = ((stream[i] & 0x02) != 0);
+                    dataGrid[(row * 2) + 1][(col * 4) + 3] = ((stream[i] & 0x01) != 0);
                     i++;
                 }
             }
 
-            infoLine("Grid Size: " + block_width + " X " + 5);
+            infoLine("Grid Size: " + grid_width + " X 5");
 
             rowCount = 16;
             symbolWidth = (sub_version * 16) + 1;
@@ -427,18 +372,20 @@ public class CodeOne extends Symbol {
             logCodewords(data_length);
 
             /* Calculate error correction data */
-            data_length = data_cw;
-            data_blocks = C1_BLOCKS[size - 1];
-            ecc_per_block = C1_ECC_BLOCKS[size - 1];
+            blocks = C1_BLOCKS[size - 1];
             ecc_cw = C1_ECC_LENGTH[size - 1];
+            ecc_per_block = ecc_cw / blocks;
+            data_per_block = data_cw / blocks;
+            int[] ecc = new int[ecc_cw];
+            int[] block_data = new int[data_per_block];
             ReedSolomon rs = ReedSolomon.get(0x12d, ecc_per_block, 0, true);
-            for (i = 0; i < data_blocks; i++) {
-                for (j = 0; j < C1_DATA_BLOCKS[size - 1]; j++) {
-                    sub_data[j] = data[j * data_blocks + i];
+            for (i = 0; i < blocks; i++) {
+                for (j = 0; j < data_per_block; j++) {
+                    block_data[j] = data[j * blocks + i];
                 }
-                int[] result = rs.encode(C1_DATA_BLOCKS[size - 1], sub_data);
+                int[] result = rs.encode(data_per_block, block_data);
                 for (j = 0; j < ecc_per_block; j++) {
-                    ecc[(ecc_per_block - j - 1) * data_blocks + i] = result[j];
+                    ecc[(ecc_per_block - j - 1) * blocks + i] = result[j];
                 }
             }
 
@@ -446,69 +393,45 @@ public class CodeOne extends Symbol {
             infoLine("ECC Codeword Count: ", ecc_cw);
 
             /* "Stream" combines data and error correction data */
-            for (i = 0; i < data_length; i++) {
-                stream[i] = data[i];
-            }
+            int[] stream = Arrays.copyOf(data, data_cw + ecc_cw);
             for (i = 0; i < ecc_cw; i++) {
-                stream[data_length + i] = ecc[i];
+                stream[data_cw + i] = ecc[i];
             }
 
-            for (i = 0; i < 136; i++) {
-                for (j = 0; j < 120; j++) {
-                    datagrid[i][j] = '0';
-                }
-            }
+            grid_height = C1_GRID_HEIGHT[size - 1];
+            grid_width = C1_GRID_WIDTH[size - 1];
+            dataGrid = new boolean[grid_height * 2][grid_width * 4];
 
             i = 0;
-            for (row = 0; row < C1_GRID_HEIGHT[size - 1]; row++) {
-                for (col = 0; col < C1_GRID_WIDTH[size - 1]; col++) {
-                    if ((stream[i] & 0x80) != 0) {
-                        datagrid[row * 2][col * 4] = '1';
-                    }
-                    if ((stream[i] & 0x40) != 0) {
-                        datagrid[row * 2][(col * 4) + 1] = '1';
-                    }
-                    if ((stream[i] & 0x20) != 0) {
-                        datagrid[row * 2][(col * 4) + 2] = '1';
-                    }
-                    if ((stream[i] & 0x10) != 0) {
-                        datagrid[row * 2][(col * 4) + 3] = '1';
-                    }
-                    if ((stream[i] & 0x08) != 0) {
-                        datagrid[(row * 2) + 1][col * 4] = '1';
-                    }
-                    if ((stream[i] & 0x04) != 0) {
-                        datagrid[(row * 2) + 1][(col * 4) + 1] = '1';
-                    }
-                    if ((stream[i] & 0x02) != 0) {
-                        datagrid[(row * 2) + 1][(col * 4) + 2] = '1';
-                    }
-                    if ((stream[i] & 0x01) != 0) {
-                        datagrid[(row * 2) + 1][(col * 4) + 3] = '1';
-                    }
+            for (row = 0; row < grid_height; row++) {
+                for (col = 0; col < grid_width; col++) {
+                    dataGrid[row * 2][col * 4] = ((stream[i] & 0x80) != 0);
+                    dataGrid[row * 2][(col * 4) + 1] = ((stream[i] & 0x40) != 0);
+                    dataGrid[row * 2][(col * 4) + 2] = ((stream[i] & 0x20) != 0);
+                    dataGrid[row * 2][(col * 4) + 3] = ((stream[i] & 0x10) != 0);
+                    dataGrid[(row * 2) + 1][col * 4] = ((stream[i] & 0x08) != 0);
+                    dataGrid[(row * 2) + 1][(col * 4) + 1] = ((stream[i] & 0x04) != 0);
+                    dataGrid[(row * 2) + 1][(col * 4) + 2] = ((stream[i] & 0x02) != 0);
+                    dataGrid[(row * 2) + 1][(col * 4) + 3] = ((stream[i] & 0x01) != 0);
                     i++;
                 }
             }
 
-            infoLine("Grid Size: " + C1_GRID_WIDTH[size - 1] + " X " + C1_GRID_HEIGHT[size - 1]);
+            infoLine("Grid Size: " + grid_width + " X " + grid_height);
 
             rowCount = C1_HEIGHT[size - 1];
             symbolWidth = C1_WIDTH[size - 1];
         }
 
-        for (i = 0; i < 148; i++) {
-            for (j = 0; j < 134; j++) {
-                outputGrid[i][j] = false;
-            }
-        }
+        outputGrid = new boolean[rowCount][symbolWidth];
 
         switch (size) {
         case 1:
             /* Version A */
             plotCentralFinder(6, 3, 1);
-            plotVerticalBar(4, 6, 1);
-            plotVerticalBar(12, 5, 0);
-            setGridModule(5, 12);
+            plotVerticalBar(4, 6, true);
+            plotVerticalBar(12, 5, false);
+            setGridModule(5, 12, true);
             plotSpigot(0);
             plotSpigot(15);
             plotDataBlock(0, 0, 5, 4, 0, 0);
@@ -519,9 +442,9 @@ public class CodeOne extends Symbol {
         case 2:
             /* Version B */
             plotCentralFinder(8, 4, 1);
-            plotVerticalBar(4, 8, 1);
-            plotVerticalBar(16, 7, 0);
-            setGridModule(7, 16);
+            plotVerticalBar(4, 8, true);
+            plotVerticalBar(16, 7, false);
+            setGridModule(7, 16, true);
             plotSpigot(0);
             plotSpigot(21);
             plotDataBlock(0, 0, 7, 4, 0, 0);
@@ -532,10 +455,10 @@ public class CodeOne extends Symbol {
         case 3:
             /* Version C */
             plotCentralFinder(11, 4, 2);
-            plotVerticalBar(4, 11, 1);
-            plotVerticalBar(26, 13, 1);
-            plotVerticalBar(4, 10, 0);
-            plotVerticalBar(26, 10, 0);
+            plotVerticalBar(4, 11, true);
+            plotVerticalBar(26, 13, true);
+            plotVerticalBar(4, 10, false);
+            plotVerticalBar(26, 10, false);
             plotSpigot(0);
             plotSpigot(27);
             plotDataBlock(0, 0, 10, 4, 0, 0);
@@ -548,12 +471,12 @@ public class CodeOne extends Symbol {
         case 4:
             /* Version D */
             plotCentralFinder(16, 5, 1);
-            plotVerticalBar(4, 16, 1);
-            plotVerticalBar(20, 16, 1);
-            plotVerticalBar(36, 16, 1);
-            plotVerticalBar(4, 15, 0);
-            plotVerticalBar(20, 15, 0);
-            plotVerticalBar(36, 15, 0);
+            plotVerticalBar(4, 16, true);
+            plotVerticalBar(20, 16, true);
+            plotVerticalBar(36, 16, true);
+            plotVerticalBar(4, 15, false);
+            plotVerticalBar(20, 15, false);
+            plotVerticalBar(36, 15, false);
             plotSpigot(0);
             plotSpigot(12);
             plotSpigot(27);
@@ -570,12 +493,12 @@ public class CodeOne extends Symbol {
         case 5:
             /* Version E */
             plotCentralFinder(22, 5, 2);
-            plotVerticalBar(4, 22, 1);
-            plotVerticalBar(26, 24, 1);
-            plotVerticalBar(48, 22, 1);
-            plotVerticalBar(4, 21, 0);
-            plotVerticalBar(26, 21, 0);
-            plotVerticalBar(48, 21, 0);
+            plotVerticalBar(4, 22, true);
+            plotVerticalBar(26, 24, true);
+            plotVerticalBar(48, 22, true);
+            plotVerticalBar(4, 21, false);
+            plotVerticalBar(26, 21, false);
+            plotVerticalBar(48, 21, false);
             plotSpigot(0);
             plotSpigot(12);
             plotSpigot(39);
@@ -592,14 +515,14 @@ public class CodeOne extends Symbol {
         case 6:
             /* Version F */
             plotCentralFinder(31, 5, 3);
-            plotVerticalBar(4, 31, 1);
-            plotVerticalBar(26, 35, 1);
-            plotVerticalBar(48, 31, 1);
-            plotVerticalBar(70, 35, 1);
-            plotVerticalBar(4, 30, 0);
-            plotVerticalBar(26, 30, 0);
-            plotVerticalBar(48, 30, 0);
-            plotVerticalBar(70, 30, 0);
+            plotVerticalBar(4, 31, true);
+            plotVerticalBar(26, 35, true);
+            plotVerticalBar(48, 31, true);
+            plotVerticalBar(70, 35, true);
+            plotVerticalBar(4, 30, false);
+            plotVerticalBar(26, 30, false);
+            plotVerticalBar(48, 30, false);
+            plotVerticalBar(70, 30, false);
             plotSpigot(0);
             plotSpigot(12);
             plotSpigot(24);
@@ -620,16 +543,16 @@ public class CodeOne extends Symbol {
         case 7:
             /* Version G */
             plotCentralFinder(47, 6, 2);
-            plotVerticalBar(6, 47, 1);
-            plotVerticalBar(27, 49, 1);
-            plotVerticalBar(48, 47, 1);
-            plotVerticalBar(69, 49, 1);
-            plotVerticalBar(90, 47, 1);
-            plotVerticalBar(6, 46, 0);
-            plotVerticalBar(27, 46, 0);
-            plotVerticalBar(48, 46, 0);
-            plotVerticalBar(69, 46, 0);
-            plotVerticalBar(90, 46, 0);
+            plotVerticalBar(6, 47, true);
+            plotVerticalBar(27, 49, true);
+            plotVerticalBar(48, 47, true);
+            plotVerticalBar(69, 49, true);
+            plotVerticalBar(90, 47, true);
+            plotVerticalBar(6, 46, false);
+            plotVerticalBar(27, 46, false);
+            plotVerticalBar(48, 46, false);
+            plotVerticalBar(69, 46, false);
+            plotVerticalBar(90, 46, false);
             plotSpigot(0);
             plotSpigot(12);
             plotSpigot(24);
@@ -654,20 +577,20 @@ public class CodeOne extends Symbol {
         case 8:
             /* Version H */
             plotCentralFinder(69, 6, 3);
-            plotVerticalBar(6, 69, 1);
-            plotVerticalBar(26, 73, 1);
-            plotVerticalBar(46, 69, 1);
-            plotVerticalBar(66, 73, 1);
-            plotVerticalBar(86, 69, 1);
-            plotVerticalBar(106, 73, 1);
-            plotVerticalBar(126, 69, 1);
-            plotVerticalBar(6, 68, 0);
-            plotVerticalBar(26, 68, 0);
-            plotVerticalBar(46, 68, 0);
-            plotVerticalBar(66, 68, 0);
-            plotVerticalBar(86, 68, 0);
-            plotVerticalBar(106, 68, 0);
-            plotVerticalBar(126, 68, 0);
+            plotVerticalBar(6, 69, true);
+            plotVerticalBar(26, 73, true);
+            plotVerticalBar(46, 69, true);
+            plotVerticalBar(66, 73, true);
+            plotVerticalBar(86, 69, true);
+            plotVerticalBar(106, 73, true);
+            plotVerticalBar(126, 69, true);
+            plotVerticalBar(6, 68, false);
+            plotVerticalBar(26, 68, false);
+            plotVerticalBar(46, 68, false);
+            plotVerticalBar(66, 68, false);
+            plotVerticalBar(86, 68, false);
+            plotVerticalBar(106, 68, false);
+            plotVerticalBar(126, 68, false);
             plotSpigot(0);
             plotSpigot(12);
             plotSpigot(24);
@@ -699,31 +622,31 @@ public class CodeOne extends Symbol {
             break;
         case 9:
             /* Version S */
-            plotHorizontalBar(5, 1);
-            plotHorizontalBar(7, 1);
-            setGridModule(6, 0);
-            setGridModule(6, symbolWidth - 1);
-            resetGridModule(7, 1);
-            resetGridModule(7, symbolWidth - 2);
+            plotHorizontalBar(5, true);
+            plotHorizontalBar(7, true);
+            setGridModule(6, 0, true);
+            setGridModule(6, symbolWidth - 1, true);
+            setGridModule(7, 1, false);
+            setGridModule(7, symbolWidth - 2, false);
             switch (sub_version) {
             case 1:
                 /* Version S-10 */
-                setGridModule(0, 5);
+                setGridModule(0, 5, true);
                 plotDataBlock(0, 0, 4, 5, 0, 0);
                 plotDataBlock(0, 5, 4, 5, 0, 1);
                 break;
             case 2:
                 /* Version S-20 */
-                setGridModule(0, 10);
-                setGridModule(4, 10);
+                setGridModule(0, 10, true);
+                setGridModule(4, 10, true);
                 plotDataBlock(0, 0, 4, 10, 0, 0);
                 plotDataBlock(0, 10, 4, 10, 0, 1);
                 break;
             case 3:
                 /* Version S-30 */
-                setGridModule(0, 15);
-                setGridModule(4, 15);
-                setGridModule(6, 15);
+                setGridModule(0, 15, true);
+                setGridModule(4, 15, true);
+                setGridModule(6, 15, true);
                 plotDataBlock(0, 0, 4, 15, 0, 0);
                 plotDataBlock(0, 15, 4, 15, 0, 1);
                 break;
@@ -731,39 +654,39 @@ public class CodeOne extends Symbol {
             break;
         case 10:
             /* Version T */
-            plotHorizontalBar(11, 1);
-            plotHorizontalBar(13, 1);
-            plotHorizontalBar(15, 1);
-            setGridModule(12, 0);
-            setGridModule(12, symbolWidth - 1);
-            setGridModule(14, 0);
-            setGridModule(14, symbolWidth - 1);
-            resetGridModule(13, 1);
-            resetGridModule(13, symbolWidth - 2);
-            resetGridModule(15, 1);
-            resetGridModule(15, symbolWidth - 2);
+            plotHorizontalBar(11, true);
+            plotHorizontalBar(13, true);
+            plotHorizontalBar(15, true);
+            setGridModule(12, 0, true);
+            setGridModule(12, symbolWidth - 1, true);
+            setGridModule(14, 0, true);
+            setGridModule(14, symbolWidth - 1, true);
+            setGridModule(13, 1, false);
+            setGridModule(13, symbolWidth - 2, false);
+            setGridModule(15, 1, false);
+            setGridModule(15, symbolWidth - 2, false);
             switch (sub_version) {
             case 1:
                 /* Version T-16 */
-                setGridModule(0, 8);
-                setGridModule(10, 8);
+                setGridModule(0, 8, true);
+                setGridModule(10, 8, true);
                 plotDataBlock(0, 0, 10, 8, 0, 0);
                 plotDataBlock(0, 8, 10, 8, 0, 1);
                 break;
             case 2:
                 /* Version T-32 */
-                setGridModule(0, 16);
-                setGridModule(10, 16);
-                setGridModule(12, 16);
+                setGridModule(0, 16, true);
+                setGridModule(10, 16, true);
+                setGridModule(12, 16, true);
                 plotDataBlock(0, 0, 10, 16, 0, 0);
                 plotDataBlock(0, 16, 10, 16, 0, 1);
                 break;
             case 3:
                 /* Version T-48 */
-                setGridModule(0, 24);
-                setGridModule(10, 24);
-                setGridModule(12, 24);
-                setGridModule(14, 24);
+                setGridModule(0, 24, true);
+                setGridModule(10, 24, true);
+                setGridModule(12, 24, true);
+                setGridModule(14, 24, true);
                 plotDataBlock(0, 0, 10, 24, 0, 0);
                 plotDataBlock(0, 24, 10, 24, 0, 1);
                 break;
@@ -806,9 +729,8 @@ public class CodeOne extends Symbol {
         int sub_value;
         int bits_left_in_byte, target_count;
 
-        inputData = toBytes(content, StandardCharsets.ISO_8859_1);
         length = inputData.length;
-        Arrays.fill(data, 0);
+        data = new int[capacity + 20];
 
         sourcePoint = 0;
         targetPoint = 0;
@@ -889,7 +811,7 @@ public class CodeOne extends Symbol {
                     next_mode = Mode.DECIMAL;
                 } else {
                     /* Step B6: check next mode */
-                    next_mode = lookAheadTest(length, sourcePoint, current_mode);
+                    next_mode = lookAheadTest(inputData, sourcePoint, current_mode);
                     if (next_mode == Mode.ASCII) {
                         if (inputData[sourcePoint] > 127) {
                             /* Step B7: encode extended ASCII */
@@ -917,7 +839,7 @@ public class CodeOne extends Symbol {
                                isNumeric(inputData, sourcePoint + 8, -1)) {
                         next_mode = Mode.ASCII;
                     } else {
-                        next_mode = lookAheadTest(length, sourcePoint, current_mode);
+                        next_mode = lookAheadTest(inputData, sourcePoint, current_mode);
                     }
                 }
                 if (next_mode != Mode.C40) {
@@ -963,7 +885,7 @@ public class CodeOne extends Symbol {
                                isNumeric(inputData, sourcePoint + 8, -1)) {
                         next_mode = Mode.ASCII;
                     } else {
-                        next_mode = lookAheadTest(length, sourcePoint, current_mode);
+                        next_mode = lookAheadTest(inputData, sourcePoint, current_mode);
                     }
                 }
                 if (next_mode != Mode.TEXT) {
@@ -1153,7 +1075,7 @@ public class CodeOne extends Symbol {
                 if (inputData[sourcePoint] == FNC1) {
                     next_mode = Mode.ASCII;
                 } else if (inputData[sourcePoint] <= 127) {
-                    next_mode = lookAheadTest(length, sourcePoint, current_mode);
+                    next_mode = lookAheadTest(inputData, sourcePoint, current_mode);
                 }
                 if (next_mode != Mode.BYTE) {
                     /* Insert byte field length */
@@ -1277,7 +1199,7 @@ public class CodeOne extends Symbol {
         return targetPoint;
     }
 
-    private Mode lookAheadTest(int sourcelen, int position, Mode current_mode) {
+    private static Mode lookAheadTest(int[] inputData, int start, Mode current_mode) {
         double ascii_count, c40_count, text_count, edi_count, byte_count;
         int reduced_char;
         int done, best_count, sp;
@@ -1313,7 +1235,7 @@ public class CodeOne extends Symbol {
             break;
         }
 
-        for (sp = position; sp < sourcelen && sp <= (position + 8); sp++) {
+        for (sp = start; sp < inputData.length && sp <= (start + 8); sp++) {
 
             if (inputData[sp] <= 127) {
                 reduced_char = inputData[sp];
@@ -1393,11 +1315,11 @@ public class CodeOne extends Symbol {
                 edi_count += (2.0 / 3.0);
                 done = 1;
             }
-            if ((inputData[sp] >= '0') && (inputData[sp] <= '9')) {
+            if (inputData[sp] >= '0' && inputData[sp] <= '9') {
                 edi_count += (2.0 / 3.0);
                 done = 1;
             }
-            if ((inputData[sp] >= 'A') && (inputData[sp] <= 'Z')) {
+            if (inputData[sp] >= 'A' && inputData[sp] <= 'Z') {
                 edi_count += (2.0 / 3.0);
                 done = 1;
             }
@@ -1424,7 +1346,7 @@ public class CodeOne extends Symbol {
         byte_count = roundUpToNextInteger(byte_count);
         best_scheme = current_mode; // no change unless another mode wins
 
-        if (sp == sourcelen) {
+        if (sp == inputData.length) {
             /* Step K */
             best_count = (int) edi_count;
             best_scheme = Mode.EDI;
@@ -1464,7 +1386,7 @@ public class CodeOne extends Symbol {
                     best_scheme = Mode.C40;
                 } else {
                     if (c40_count == edi_count) {
-                        if (preferEdi(sourcelen, position)) {
+                        if (preferEdi(inputData, start)) {
                             best_scheme = Mode.EDI;
                         } else {
                             best_scheme = Mode.C40;
@@ -1495,7 +1417,7 @@ public class CodeOne extends Symbol {
             }
         }
 
-        if (best_scheme == Mode.BYTE && inputData[position] == FNC1) {
+        if (best_scheme == Mode.BYTE && inputData[start] == FNC1) {
             best_scheme = Mode.ASCII; // cannot encode FNC1 in byte mode
         }
 
@@ -1507,8 +1429,8 @@ public class CodeOne extends Symbol {
     }
 
     /** Step Q4b: checks whether an EDI terminator or separator occurs before the first non-EDI character. */
-    private boolean preferEdi(int sourcelen, int position) {
-        for (int i = position; i < sourcelen; i++) {
+    private static boolean preferEdi(int[] inputData, int start) {
+        for (int i = start; i < inputData.length; i++) {
             int c = inputData[i];
             if (c == '\r' || c == '*' || c == '>') {
                 return true;
@@ -1528,20 +1450,20 @@ public class CodeOne extends Symbol {
                (c == '\r');
     }
 
-    private static boolean isNumeric(int[] data, int start, int length) {
+    private static boolean isNumeric(int[] inputData, int start, int length) {
 
         int max;
         if (length == -1) {
-            max = data.length;
+            max = inputData.length;
         } else {
             max = start + length;
-            if (max > data.length) {
+            if (max > inputData.length) {
                 return false;
             }
         }
 
         for (int i = start; i < max; i++) {
-            if (data[i] < '0' || data[i] > '9') {
+            if (inputData[i] < '0' || inputData[i] > '9') {
                 return false;
             }
         }
@@ -1552,37 +1474,37 @@ public class CodeOne extends Symbol {
     private void plotCentralFinder(int start_row, int row_count, int full_rows) {
         for (int i = 0; i < row_count; i++) {
             if (i < full_rows) {
-                plotHorizontalBar(start_row + (i * 2), 1);
+                plotHorizontalBar(start_row + (i * 2), true);
             } else {
-                plotHorizontalBar(start_row + (i * 2), 0);
+                plotHorizontalBar(start_row + (i * 2), false);
                 if (i != row_count - 1) {
-                    setGridModule(start_row + (i * 2) + 1, 1);
-                    setGridModule(start_row + (i * 2) + 1, symbolWidth - 2);
+                    setGridModule(start_row + (i * 2) + 1, 1, true);
+                    setGridModule(start_row + (i * 2) + 1, symbolWidth - 2, true);
                 }
             }
         }
     }
 
-    private void plotHorizontalBar(int row_no, int full) {
-        if (full != 0) {
+    private void plotHorizontalBar(int row_no, boolean full) {
+        if (full) {
             for (int i = 0; i < symbolWidth; i++) {
-                setGridModule(row_no, i);
+                setGridModule(row_no, i, true);
             }
         } else {
             for (int i = 1; i < symbolWidth - 1; i++) {
-                setGridModule(row_no, i);
+                setGridModule(row_no, i, true);
             }
         }
     }
 
-    private void plotVerticalBar(int column, int height, int top) {
-        if (top != 0) {
+    private void plotVerticalBar(int column, int height, boolean top) {
+        if (top) {
             for (int i = 0; i < height; i++) {
-                setGridModule(i, column);
+                setGridModule(i, column, true);
             }
         } else {
             for (int i = 0; i < height; i++) {
-                setGridModule(rowCount - i - 1, column);
+                setGridModule(rowCount - i - 1, column, true);
             }
         }
     }
@@ -1590,7 +1512,7 @@ public class CodeOne extends Symbol {
     private void plotSpigot(int row_no) {
         for (int i = symbolWidth - 1; i > 0; i--) {
             if (outputGrid[row_no][i - 1]) {
-                setGridModule(row_no, i);
+                setGridModule(row_no, i, true);
             }
         }
     }
@@ -1598,19 +1520,13 @@ public class CodeOne extends Symbol {
     private void plotDataBlock(int start_row, int start_col, int height, int width, int row_offset, int col_offset) {
         for (int i = start_row; i < (start_row + height); i++) {
             for (int j = start_col; j < (start_col + width); j++) {
-                if (datagrid[i][j] == '1') {
-                    setGridModule(i + row_offset, j + col_offset);
-                }
+                setGridModule(i + row_offset, j + col_offset, dataGrid[i][j]);
             }
         }
     }
 
-    private void setGridModule(int row, int column) {
-        outputGrid[row][column] = true;
-    }
-
-    private void resetGridModule(int row, int column) {
-        outputGrid[row][column] = false;
+    private void setGridModule(int row, int column, boolean value) {
+        outputGrid[row][column] = value;
     }
 
     private static int getSize(Version version) {

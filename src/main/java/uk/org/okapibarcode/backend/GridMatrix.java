@@ -376,7 +376,7 @@ public class GridMatrix extends Symbol {
             if (data_cw > GM_DATA_CODEWORDS[(5 * (layers - 1)) + (ecc_level - 1)]) {
                 do {
                     layers++;
-                } while ((data_cw > GM_DATA_CODEWORDS[(5 * (layers - 1)) + (ecc_level - 1)]) && (layers <= 13));
+                } while ((layers <= 13) && (data_cw > GM_DATA_CODEWORDS[(5 * (layers - 1)) + (ecc_level - 1)]));
             }
         }
 
@@ -522,7 +522,12 @@ public class GridMatrix extends Symbol {
             infoSpace(eciMode);
         }
 
-        do {
+        if (length == 0) {
+            binary.append("0001"); // Chinese mode
+            current_mode = Mode.GM_CHINESE;
+        }
+
+        while (sp < length) {
             next_mode = modeMap[sp];
 
             if (next_mode != current_mode) {
@@ -705,23 +710,17 @@ public class GridMatrix extends Symbol {
                         }
                         done = true;
                     }
-                    if (!(done)) {
-                        if (sp != (length - 1)) {
-                            if ((inputData[sp] == 13) && (inputData[sp + 1] == 10)) {
-                                /* End of Line */
-                                glyph = 7776;
-                                sp++;
-                            }
+                    if (!done && sp + 1 < length && modeMap[sp + 1] == Mode.GM_CHINESE) {
+                        if ((inputData[sp] == 13) && (inputData[sp + 1] == 10)) {
+                            /* End of Line */
+                            glyph = 7776;
+                            sp++;
                             done = true;
-                        }
-                    }
-                    if (!(done)) {
-                        if (sp != (length - 1)) {
-                            if (((inputData[sp] >= '0') && (inputData[sp] <= '9')) && ((inputData[sp + 1] >= '0') && (inputData[sp + 1] <= '9'))) {
-                                /* Two digits */
-                                glyph = 8033 + (10 * (inputData[sp] - '0')) + (inputData[sp + 1] - '0');
-                                sp++;
-                            }
+                        } else if (((inputData[sp] >= '0') && (inputData[sp] <= '9')) && ((inputData[sp + 1] >= '0') && (inputData[sp + 1] <= '9'))) {
+                            /* Two digits */
+                            glyph = 8033 + (10 * (inputData[sp] - '0')) + (inputData[sp + 1] - '0');
+                            sp++;
+                            done = true;
                         }
                     }
                     if (!(done)) {
@@ -962,7 +961,7 @@ public class GridMatrix extends Symbol {
                 return 1;
             }
 
-        } while (sp < length);
+        }
 
         infoLine();
 
@@ -1024,6 +1023,9 @@ public class GridMatrix extends Symbol {
 
     private Mode[] calculateModeMap(int length) {
         Mode[] modeMap = new Mode[length];
+        if (length == 0) {
+            return modeMap;
+        }
         int i;
         int digitStart, digitLength;
         boolean digits;
@@ -1553,26 +1555,17 @@ public class GridMatrix extends Symbol {
     }
 
     private int calcChineseLength(int position, int length) {
-        int i = 0;
         int bits = 0;
 
-        do {
+        for (int i = 0; i < length; i++) {
             bits += 13;
-
-            if (i < length) {
-                if ((inputData[position + i] == 13) && (inputData[position + i + 1] == 10)) {
-                    // <end of line>
-                    i++;
-                }
-
-                if (((inputData[position + i] >= 48) && (inputData[position + i] <= 57)) &&
-                       ((inputData[position + i + 1] >= 48) && (inputData[position + i + 1] <= 57))) {
-                    // two digits
-                    i++;
-                }
+            if (i + 1 < length &&
+                    (((inputData[position + i] == 13) && (inputData[position + i + 1] == 10)) ||
+                     ((inputData[position + i] >= 48) && (inputData[position + i] <= 57) &&
+                      (inputData[position + i + 1] >= 48) && (inputData[position + i + 1] <= 57)))) {
+                i++;
             }
-            i++;
-        } while (i < length);
+        }
 
         return bits;
     }

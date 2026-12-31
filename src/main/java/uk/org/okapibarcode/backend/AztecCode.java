@@ -139,9 +139,6 @@ public class AztecCode extends Symbol {
         102, 240, 408, 608
     };
 
-    /** The maximum number of data codewords in a compact symbol (the mode message stores this number minus 1 in 6 bits) */
-    private static final int AZTEC_COMPACT_MAX_DATA_CODEWORDS = 64;
-
     private static final int[] AZTEC_OFFSET = {
         66, 64, 62, 60, 57, 55, 53, 51, 49, 47, 45, 42, 40, 38, 36, 34, 32, 30, 28, 25, 23, 21,
         19, 17, 15, 13, 10, 8, 6, 4, 2, 0
@@ -770,10 +767,8 @@ public class AztecCode extends Symbol {
         int preferredEccBits = (int) (totalBitCapacity * preferredEccPercentage / 100d); // round down to nearest whole bit
         preferredEccBits -= preferredEccBits % codewordSize; // round down to nearest whole codeword
         int dataBitCapacity = totalBitCapacity - requiredEccBits - preferredEccBits;
-        if (compact) {
-            /* The mode message of compact symbols only has 6 bits for the number of data codewords */
-            dataBitCapacity = Math.min(dataBitCapacity, AZTEC_COMPACT_MAX_DATA_CODEWORDS * codewordSize);
-        }
+        int maxDataCodewords = (compact ? 64 : 2048); // limited by size of message length designator in the mode message
+        dataBitCapacity = Math.min(dataBitCapacity, maxDataCodewords * codewordSize);
         return dataBitCapacity;
     }
 

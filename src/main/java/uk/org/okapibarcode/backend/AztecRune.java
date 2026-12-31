@@ -16,6 +16,8 @@
 
 package uk.org.okapibarcode.backend;
 
+import static uk.org.okapibarcode.util.Strings.binaryAppend;
+
 /**
  * <p>Implements the Aztec Runes bar code symbology according to ISO/IEC 24778:2008 Annex A.
  *
@@ -76,13 +78,7 @@ public class AztecRune extends Symbol {
         }
 
         StringBuilder binaryDataStream = new StringBuilder(28);
-        for (int i = 0x80; i > 0; i = i >> 1) {
-            if ((decimalValue & i) != 0) {
-                binaryDataStream.append('1');
-            } else {
-                binaryDataStream.append('0');
-            }
-        }
+        binaryAppend(binaryDataStream, decimalValue, 8);
 
         int[] dataCodeword = new int[3];
         dataCodeword[0] = 0;

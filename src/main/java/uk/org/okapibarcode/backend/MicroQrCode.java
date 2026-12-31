@@ -17,6 +17,7 @@
 package uk.org.okapibarcode.backend;
 
 import static uk.org.okapibarcode.util.Arrays.positionOf;
+import static uk.org.okapibarcode.util.Strings.binaryAppend;
 
 import java.io.UnsupportedEncodingException;
 import java.util.Arrays;
@@ -530,18 +531,6 @@ public class MicroQrCode extends Symbol {
         return false;
     }
 
-    private static CharSequence toBinary(int data, int h) {
-        StringBuilder binary = new StringBuilder();
-        for (; h != 0; h >>= 1) {
-            if ((data & h) != 0) {
-                binary.append('1');
-            } else {
-                binary.append('0');
-            }
-        }
-        return binary;
-    }
-
     /**
      * Calculates the number of data bits needed by each version (M1 to M4). The terminator
      * is not included, since it may be abbreviated or omitted if the symbol is full.
@@ -653,8 +642,7 @@ public class MicroQrCode extends Symbol {
                 }
 
                 /* Character count indicator */
-                binary.append(toBinary(blockLength, 1 << version)); /* version = 2..3 */
-
+                binaryAppend(binary, blockLength, version + 1); /* version = 2..3 */
                 info("KANJ (" + blockLength + ") ");
 
                 /* Character representation */
@@ -683,8 +671,7 @@ public class MicroQrCode extends Symbol {
                     lsb = (jis & 0xff);
                     prod = (msb * 0xc0) + lsb;
 
-                    binary.append(toBinary(prod, 0x1000));
-
+                    binaryAppend(binary, prod, 13);
                     infoSpace(prod);
                 }
 
@@ -702,14 +689,13 @@ public class MicroQrCode extends Symbol {
                 }
 
                 /* Character count indicator */
-                binary.append(toBinary(blockLength, 2 << version)); /* version = 2..3 */
-
+                binaryAppend(binary, blockLength, version + 2); /* version = 2..3 */
                 info("BYTE (" + blockLength + ") ");
 
                 /* Character representation */
                 for (i = 0; i < blockLength; i++) {
                     int lbyte = content.charAt(position + i);
-                    binary.append(toBinary(lbyte, 0x80));
+                    binaryAppend(binary, lbyte, 8);
                     infoSpace(lbyte);
                 }
 
@@ -730,8 +716,7 @@ public class MicroQrCode extends Symbol {
                 }
 
                 /* Character count indicator */
-                binary.append(toBinary(blockLength, 2 << version)); /* version = 1..3 */
-
+                binaryAppend(binary, blockLength, version + 2); /* version = 1..3 */
                 info("ALPH (" + blockLength + ") ");
 
                 /* Character representation */
@@ -749,8 +734,7 @@ public class MicroQrCode extends Symbol {
                         }
                     }
 
-                    binary.append(toBinary(prod, 1 << (5 * count))); /* count = 1..2 */
-
+                    binaryAppend(binary, prod, (5 * count) + 1); /* count = 1..2 */
                     infoSpace(prod);
 
                     i += 2;
@@ -773,8 +757,7 @@ public class MicroQrCode extends Symbol {
                 }
 
                 /* Character count indicator */
-                binary.append(toBinary(blockLength, 4 << version)); /* version = 0..3 */
-
+                binaryAppend(binary, blockLength, version + 3); /* version = 0..3 */
                 info("NUMB (" + blockLength + ") ");
 
                 /* Character representation */
@@ -800,8 +783,7 @@ public class MicroQrCode extends Symbol {
                         }
                     }
 
-                    binary.append(toBinary(prod, 1 << (3 * count))); /* count = 1..3 */
-
+                    binaryAppend(binary, prod, (3 * count) + 1); /* count = 1..3 */
                     infoSpace(prod);
 
                     i += 3;
@@ -942,7 +924,7 @@ public class MicroQrCode extends Symbol {
 
         /* Add Reed-Solomon codewords to binary data */
         for (i = 0; i < ecc_codewords; i++) {
-            binary.append(toBinary(ecc_blocks[ecc_codewords - i - 1], 0x80));
+            binaryAppend(binary, ecc_blocks[ecc_codewords - i - 1], 8);
         }
     }
 
@@ -1024,7 +1006,7 @@ public class MicroQrCode extends Symbol {
 
         /* Add Reed-Solomon codewords to binary data */
         for (i = 0; i < ecc_codewords; i++) {
-            binary.append(toBinary(ecc_blocks[ecc_codewords - i - 1], 0x80));
+            binaryAppend(binary, ecc_blocks[ecc_codewords - i - 1], 8);
         }
     }
 
@@ -1155,7 +1137,7 @@ public class MicroQrCode extends Symbol {
 
         /* Add Reed-Solomon codewords to binary data */
         for (i = 0; i < ecc_codewords; i++) {
-            binary.append(toBinary(ecc_blocks[ecc_codewords - i - 1], 0x80));
+            binaryAppend(binary, ecc_blocks[ecc_codewords - i - 1], 8);
         }
     }
 
@@ -1241,7 +1223,7 @@ public class MicroQrCode extends Symbol {
 
         /* Add Reed-Solomon codewords to binary data */
         for (i = 0; i < ecc_codewords; i++) {
-            binary.append(toBinary(ecc_blocks[ecc_codewords - i - 1], 0x80));
+            binaryAppend(binary, ecc_blocks[ecc_codewords - i - 1], 8);
         }
     }
 

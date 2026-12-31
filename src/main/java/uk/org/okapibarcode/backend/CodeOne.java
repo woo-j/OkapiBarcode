@@ -16,6 +16,8 @@
 
 package uk.org.okapibarcode.backend;
 
+import static uk.org.okapibarcode.util.Strings.binaryAppend;
+
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
@@ -996,14 +998,7 @@ public class CodeOne extends Symbol {
                     value = (100 * (inputData[sourcePoint] - '0'))
                             + (10 * (inputData[sourcePoint + 1] - '0'))
                             + (inputData[sourcePoint + 2] - '0') + 1;
-
-                    for (i = 0b10_0000_0000; i > 0; i >>= 1) {
-                        if ((value & i) != 0) {
-                            decimal_binary.append('1');
-                        } else {
-                            decimal_binary.append('0');
-                        }
-                    }
+                    binaryAppend(decimal_binary, value, 10);
                     sourcePoint += 3;
 
                     /* If binary buffer is full, transfer to data */
@@ -1041,13 +1036,7 @@ public class CodeOne extends Symbol {
                     if (bits_left_in_byte == 4 || bits_left_in_byte == 6) {
                         if (decimal_count >= 1) {
                             sub_value = inputData[sourcePoint] - '0' + 1;
-                            for (i = 0b1000; i > 0; i >>= 1) {
-                                if ((sub_value & i) != 0) {
-                                    decimal_binary.append('1');
-                                } else {
-                                    decimal_binary.append('0');
-                                }
-                            }
+                            binaryAppend(decimal_binary, sub_value, 4);
                             sourcePoint++;
                         } else {
                             decimal_binary.append("1111"); // no final digit

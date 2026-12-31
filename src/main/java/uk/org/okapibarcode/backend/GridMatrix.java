@@ -17,6 +17,7 @@
 package uk.org.okapibarcode.backend;
 
 import static uk.org.okapibarcode.util.Arrays.positionOf;
+import static uk.org.okapibarcode.util.Strings.binaryAppend;
 
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
@@ -447,31 +448,13 @@ public class GridMatrix extends Symbol {
             binary.append("1100"); /* ECI */
             if (eciMode >= 0 && eciMode <= 1023) {
                 binary.append('0');
-                for (i = 0x200; i > 0; i = i >> 1) {
-                    if ((eciMode & i) != 0) {
-                        binary.append('1');
-                    } else {
-                        binary.append('0');
-                    }
-                }
+                binaryAppend(binary, eciMode, 10);
             } else if (eciMode >= 1024 && eciMode <= 32767) {
                 binary.append("10");
-                for (i = 0x4000; i > 0; i = i >> 1) {
-                    if ((eciMode & i) != 0) {
-                        binary.append('1');
-                    } else {
-                        binary.append('0');
-                    }
-                }
+                binaryAppend(binary, eciMode, 15);
             } else if (eciMode >= 32768 && eciMode <= 811799) {
                 binary.append("11");
-                for (i = 0x80000; i > 0; i = i >> 1) {
-                    if ((eciMode & i) != 0) {
-                        binary.append('1');
-                    } else {
-                        binary.append('0');
-                    }
-                }
+                binaryAppend(binary, eciMode, 20);
             }
             info("ECI ");
             infoSpace(eciMode);
@@ -682,16 +665,8 @@ public class GridMatrix extends Symbol {
                         /* Byte value */
                         glyph = 7777 + inputData[sp];
                     }
-
                     infoSpace(glyph);
-
-                    for (i = 0x1000; i > 0; i = i >> 1) {
-                        if ((glyph & i) != 0) {
-                            binary.append('1');
-                        } else {
-                            binary.append('0');
-                        }
-                    }
+                    binaryAppend(binary, glyph, 13);
                     sp++;
                     break;
 
@@ -756,26 +731,12 @@ public class GridMatrix extends Symbol {
                         glyph += 1000;
 
                         infoSpace(glyph);
-
-                        for (i = 0x200; i > 0; i >>= 1) {
-                            if ((glyph & i) != 0) {
-                                binary.append('1');
-                            } else {
-                                binary.append('0');
-                            }
-                        }
+                        binaryAppend(binary, glyph, 10);
                     }
 
                     glyph = (100 * (numbuf[0] - '0')) + (10 * (numbuf[1] - '0')) + (numbuf[2] - '0');
                     infoSpace(glyph);
-
-                    for (i = 0x200; i > 0; i >>= 1) {
-                        if ((glyph & i) != 0) {
-                            binary.append('1');
-                        } else {
-                            binary.append('0');
-                        }
-                    }
+                    binaryAppend(binary, glyph, 10);
                     break;
 
                 case BYTE:
@@ -796,14 +757,7 @@ public class GridMatrix extends Symbol {
                         infoSpace(glyph >>> 8);
                     }
                     infoSpace(glyph & 0xFF);
-                    int mask = (bytes == 2 ? 0x8000 : 0x80);
-                    for (i = mask; i > 0; i >>= 1) {
-                        if ((glyph & i) != 0) {
-                            binary.append('1');
-                        } else {
-                            binary.append('0');
-                        }
-                    }
+                    binaryAppend(binary, glyph, 8 * bytes);
                     sp++;
                     byte_count += bytes;
                     break;
@@ -817,13 +771,7 @@ public class GridMatrix extends Symbol {
                         /* Mixed Mode character */
                         glyph = positionOf(inputData[sp], MIXED_ALPHANUM_SET);
                         infoSpace(glyph);
-                        for (i = 0x20; i > 0; i = i >> 1) {
-                            if ((glyph & i) != 0) {
-                                binary.append('1');
-                            } else {
-                                binary.append('0');
-                            }
-                        }
+                        binaryAppend(binary, glyph, 6);
                     } else {
                         /* Shift Mode character */
                         binary.append("1111110110"); /* 1014 - shift indicator */
@@ -843,13 +791,7 @@ public class GridMatrix extends Symbol {
                             glyph = 26;
                         }
                         infoSpace(glyph);
-                        for (i = 0x10; i > 0; i = i >> 1) {
-                            if ((glyph & i) != 0) {
-                                binary.append('1');
-                            } else {
-                                binary.append('0');
-                            }
-                        }
+                        binaryAppend(binary, glyph, 5);
                     } else {
                         /* Shift Mode character */
                         binary.append("1111101"); /* 125 - shift indicator */
@@ -865,13 +807,7 @@ public class GridMatrix extends Symbol {
                         /* Lower Case character */
                         glyph = positionOf(inputData[sp], MIXED_ALPHANUM_SET) - 36;
                         infoSpace(glyph);
-                        for (i = 0x10; i > 0; i = i >> 1) {
-                            if ((glyph & i) != 0) {
-                                binary.append('1');
-                            } else {
-                                binary.append('0');
-                            }
-                        }
+                        binaryAppend(binary, glyph, 5);
                     } else {
                         /* Shift Mode character */
                         binary.append("1111101"); /* 125 - shift indicator */
@@ -1478,19 +1414,10 @@ public class GridMatrix extends Symbol {
 
     /** Adds a control character to the data stream. */
     private void addShiftCharacter(StringBuilder binary, int shifty) {
-
         int glyph = positionOf(shifty, SHIFT_SET);
-
         info("SHT/");
         infoSpace(glyph);
-
-        for (int i = 0x20; i > 0; i = i >> 1) {
-            if ((glyph & i) != 0) {
-                binary.append('1');
-            } else {
-                binary.append('0');
-            }
-        }
+        binaryAppend(binary, glyph, 6);
     }
 
     private void addErrorCorrection(StringBuilder binary, int data_posn, int layers, int ecc_level) {

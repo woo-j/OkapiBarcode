@@ -798,7 +798,7 @@ public class DataBarExpanded extends Symbol {
         if (generalField.length != 0) {
 
             EncodeMode[] generalFieldType = getInitialEncodeModes(generalField, 0);
-            boolean trailingDigit = applyGeneralFieldRules(generalFieldType, EncodeMode.NUMERIC); // modifies generalFieldType
+            boolean trailingDigit = applyGeneralFieldRulesNumericFnc1(generalField, generalFieldType); // modifies generalFieldType
             lastMode = appendToBinaryString(generalField, generalFieldType, EncodeMode.NUMERIC, trailingDigit, false, binaryString); // modifies binaryString
             remainder = calculateRemainder(binaryString.length(), stacked, blocksPerRow);
 
@@ -967,6 +967,25 @@ public class DataBarExpanded extends Symbol {
                 EncodeMode[] rest = getInitialEncodeModes(generalField, i + 1);
                 trailingDigit = applyGeneralFieldRules(rest, EncodeMode.NUMERIC);
                 System.arraycopy(rest, 0, generalFieldType, i + 1, rest.length);
+            }
+        }
+        return trailingDigit;
+    }
+
+    /**
+     * Similar to {@link #applyGeneralFieldRules(EncodeMode[], EncodeMode)}, but always encodes FNC1 and the digit after it as
+     * a numeric pair. An FNC1 in alphanumeric or ISO/IEC 646 encodation is also a numeric latch (ISO/IEC 24724 tables 12 and 13),
+     * but ZXing stays in the current mode. An FNC1 in numeric encodation never changes the mode, so all readers agree.
+     */
+    private static boolean applyGeneralFieldRulesNumericFnc1(int[] generalField, EncodeMode[] generalFieldType) {
+        boolean trailingDigit = applyGeneralFieldRules(generalFieldType, EncodeMode.NUMERIC);
+        for (int i = 0; i < generalField.length - 1; i++) {
+            boolean digitNext = (generalField[i + 1] >= '0' && generalField[i + 1] <= '9');
+            if (generalField[i] == FNC1 && generalFieldType[i] != EncodeMode.NUMERIC && digitNext) {
+                // plan the rest of the field again, starting at the FNC1 in numeric mode
+                EncodeMode[] rest = getInitialEncodeModes(generalField, i);
+                trailingDigit = applyGeneralFieldRules(rest, EncodeMode.NUMERIC);
+                System.arraycopy(rest, 0, generalFieldType, i, rest.length);
             }
         }
         return trailingDigit;
@@ -1169,9 +1188,8 @@ public class DataBarExpanded extends Symbol {
                 lastMode = EncodeMode.ALPHA;
                 if (generalField[i] == FNC1) {
                     binaryString.append("01111");
-                    // TODO: FNC1 should act as an implicit numeric latch, so the commented out line below should be correct, but ZXing cannot
-                    // read barcodes which use FNC1 as an implicit numeric latch... so for now, and in order to achieve widest compatibility,
-                    // we sometimes waste 3 bits and don't perform the implicit mode change (see https://sourceforge.net/p/zint/tickets/145/)
+                    // FNC1 should act as an implicit numeric latch here, but ZXing does not read it that way, so DataBar Expanded only gets
+                    // here if no digit follows, see applyGeneralFieldRulesNumericFnc1 (and https://sourceforge.net/p/zint/tickets/145/)
                     if (treatFnc1AsNumericLatch) lastMode = EncodeMode.NUMERIC;
                 } /* FNC1 / Numeric latch */
                 if (generalField[i] == '*') binaryString.append("111010"); /* asterisk */
@@ -1207,9 +1225,8 @@ public class DataBarExpanded extends Symbol {
                 lastMode = EncodeMode.ISOIEC;
                 if (generalField[i] == FNC1) {
                     binaryString.append("01111");
-                    // TODO: FNC1 should act as an implicit numeric latch, so the commented out line below should be correct, but ZXing cannot
-                    // read barcodes which use FNC1 as an implicit numeric latch... so for now, and in order to achieve widest compatibility,
-                    // we sometimes waste 3 bits and don't perform the implicit mode change (see https://sourceforge.net/p/zint/tickets/145/)
+                    // FNC1 should act as an implicit numeric latch here, but ZXing does not read it that way, so DataBar Expanded only gets
+                    // here if no digit follows, see applyGeneralFieldRulesNumericFnc1 (and https://sourceforge.net/p/zint/tickets/145/)
                     if (treatFnc1AsNumericLatch) lastMode = EncodeMode.NUMERIC;
                 } /* FNC1 / Numeric latch */
                 if (generalField[i] == '!') binaryString.append("11101000"); /* exclamation mark */

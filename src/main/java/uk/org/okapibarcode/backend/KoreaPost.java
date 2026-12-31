@@ -17,7 +17,7 @@
 package uk.org.okapibarcode.backend;
 
 /**
- * <p>Implements Korea Post Barcode. Input should consist of of a six-digit number. A Modulo-10
+ * <p>Implements Korea Post Barcode. Input should consist of a six-digit number. A Modulo-10
  * check digit is calculated and added, and should not form part of the input data. The digits
  * are encoded in reverse order (last digit first), followed by the check digit.
  *

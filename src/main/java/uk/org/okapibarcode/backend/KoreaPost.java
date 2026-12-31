@@ -18,8 +18,8 @@ package uk.org.okapibarcode.backend;
 
 /**
  * <p>Implements Korea Post Barcode. Input should consist of of a six-digit number. A Modulo-10
- * check digit is calculated and added, and should not form part of the input data. The digits are
- * encoded in reverse order (last digit first), followed by the check digit.
+ * check digit is calculated and added, and should not form part of the input data. The digits
+ * are encoded in reverse order (last digit first), followed by the check digit.
  *
  * @author <a href="mailto:rstuart114@gmail.com">Robin Stuart</a>
  */
@@ -50,7 +50,7 @@ public class KoreaPost extends Symbol {
         int total = 0;
         int maxLength = (padded.length() + 1) * 10;
         StringBuilder accumulator = new StringBuilder(maxLength);
-        for (int i = padded.length() - 1; i >= 0; i--) { // last digit first
+        for (int i = padded.length() - 1; i >= 0; i--) {
             int j = Character.getNumericValue(padded.charAt(i));
             accumulator.append(KOREA_TABLE[j]);
             total += j;

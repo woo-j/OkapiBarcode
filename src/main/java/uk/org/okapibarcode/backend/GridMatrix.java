@@ -649,13 +649,13 @@ public class GridMatrix extends Symbol {
                     done = false;
                     if (inputData[sp] > 0xff) {
                         /* GB2312 character */
-                        c1 = (inputData[sp] & 0xff00) >> 8;
-                        c2 = inputData[sp] & 0xff;
-                        if ((c1 >= 0xa0) && (c1 <= 0xa9)) {
-                            glyph = (0x60 * (c1 - 0xa1)) + (c2 - 0xa0);
+                        c1 = inputData[sp] >> 8;
+                        c2 = inputData[sp] & 0xFF;
+                        if (c1 >= 0xA0 && c1 <= 0xA9) {
+                            glyph = (0x60 * (c1 - 0xA1)) + (c2 - 0xA0);
                         }
-                        if ((c1 >= 0xb0) && (c1 <= 0xf7)) {
-                            glyph = (0x60 * (c1 - 0xb0 + 9)) + (c2 - 0xa0);
+                        if (c1 >= 0xB0 && c1 <= 0xF7) {
+                            glyph = (0x60 * (c1 - 0xB0 + 9)) + (c2 - 0xA0);
                         }
                         done = true;
                     }

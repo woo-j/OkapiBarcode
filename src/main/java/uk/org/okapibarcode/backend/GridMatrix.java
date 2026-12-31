@@ -1,5 +1,5 @@
 /*
- * Copyright 2014 Robin Stuart
+ * Copyright 2014-2026 Robin Stuart, Daniel Gredler
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,34 +18,43 @@ package uk.org.okapibarcode.backend;
 
 import static uk.org.okapibarcode.util.Arrays.positionOf;
 
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
+import java.nio.charset.CharsetEncoder;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.UnsupportedCharsetException;
+import java.util.Arrays;
 
 /**
  * <p>Implements Grid Matrix bar code symbology according to AIMD014.
  *
- * <p>Grid Matrix is a matrix symbology which can encode characters in the ISO/IEC 8859-1 (Latin-1)
- * character set as well as those in the GB-2312 character set. Input is assumed to be formatted as
- * a UTF string.
+ * <p>Grid Matrix is a square matrix symbology which can encode characters in the GB 2312-1980 and ASCII
+ * character sets. It supports ECI (Extended Channel Interpretation) for encoding in alternate character
+ * sets.
  *
  * @author <a href="mailto:rstuart114@gmail.com">Robin Stuart</a>
+ * @author Daniel Gredler
  */
 public class GridMatrix extends Symbol {
 
-    private static final char[] SHIFT_SET = {
-        /* From Table 7 - Encoding of control characters */
-        0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, /* NULL -> SI */
-        0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, /* DLE -> US */
+    /** From Table 7: encoding of control characters */
+    private static final int[] SHIFT_SET = {
+        0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, // NUL to SI
+        0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, // DLE to US
         '!', '"', '#', '$', '%', '&', '\'', '(', ')', '*', '+', ',', '-', '.', '/', ':',
         ';', '<', '=', '>', '?', '@', '[', '\\', ']', '^', '_', '`', '{', '|', '}', '~'
     };
 
+    /** From Table 11: data codeword capacity of each version, using the recommended error correction level */
     private static final int[] GM_RECOMMEND_CW = {
         9, 30, 59, 114, 170, 237, 315, 405, 506, 618, 741, 875, 1021
     };
 
+    /** From Table 11: data codeword capacity of each version, using the minimum recommended error correction level */
     private static final int[] GM_MAX_CW = {
-        11, 40, 79, 146, 218, 305, 405, 521, 650, 794, 953, 1125, 1313
+        11, 40, 89, 146, 218, 305, 405, 521, 650, 794, 953, 1125, 1313
     };
 
     private static final int[] GM_DATA_CODEWORDS = {
@@ -67,9 +76,11 @@ public class GridMatrix extends Symbol {
     private static final int[] GM_N1 = {
         18, 50, 98, 81, 121, 113, 113, 116, 121, 126, 118, 125, 122
     };
+
     private static final int[] GM_B1 = {
         1, 1, 1, 2, 2, 2, 2, 3, 2, 7, 5, 10, 6
     };
+
     private static final int[] GM_B2 = {
         0, 0, 0, 0, 0, 1, 2, 2, 4, 0, 4, 0, 6
     };
@@ -95,7 +106,7 @@ public class GridMatrix extends Symbol {
         16, 2, 0, 0,
         24, 2, 0, 0,
         32, 2, 0, 0,
-        41, 1, 10, 1,
+        41, 1, 40, 1,
         12, 2, 0, 0, // version 5
         24, 2, 0, 0,
         36, 2, 0, 0,
@@ -136,7 +147,7 @@ public class GridMatrix extends Symbol {
         38, 5, 37, 5,
         50, 10, 0, 0,
         63, 5, 62, 5,
-        13, 1, 12, 11, //version 13
+        13, 1, 12, 11, // version 13
         25, 3, 24, 9,
         37, 5, 36, 7,
         49, 7, 48, 5,
@@ -173,7 +184,7 @@ public class GridMatrix extends Symbol {
         702, 701, 700, 699, 698, 697, 696, 695, 694, 693, 692, 691, 690, 689, 688, 687, 686, 685, 684, 683, 682, 681, 680, 679, 678, 677, 676
     };
 
-    private static final char[] MIXED_ALPHANUM_SET = {
+    private static final int[] MIXED_ALPHANUM_SET = {
         '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D',
         'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T',
         'U', 'V', 'W', 'X', 'Y', 'Z', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h',
@@ -182,21 +193,18 @@ public class GridMatrix extends Symbol {
     };
 
     private enum Mode {
-        NULL, GM_NUMBER, GM_LOWER, GM_UPPER, GM_MIXED, GM_CONTROL, GM_BYTE, GM_CHINESE
+        NULL, NUMBER, LOWER, UPPER, MIXED, CONTROL, BYTE, CHINESE
     }
 
     // user-specified values and settings
 
-    private int preferredVersion = 0;
-    private int preferredEccLevel = -1;
+    private int preferredVersion;
+    private int preferredEccLevel;
 
     // internal state calculated during encoding
 
-    private StringBuilder binary;
     private int[] word = new int[1460];
     private boolean[] grid;
-    private Mode appxDnextSection = Mode.NULL;
-    private Mode appxDlastSection = Mode.NULL;
 
     /**
      * Creates a new instance.
@@ -206,42 +214,60 @@ public class GridMatrix extends Symbol {
     }
 
     /**
-     * Set preferred size, or "version" of the symbol according to the following
-     * table. This value may be ignored if the data to be encoded does not fit
-     * into a symbol of the selected size.
+     * Sets the preferred size, or "version" of the symbol according to the following
+     * table. This value may be ignored if the data to be encoded does not fit into a
+     * symbol of the specified size. By default there is no preferred version. If both
+     * the preferred version and the preferred ECC level are set, the preferred version
+     * takes precedence.
      *
      * <table>
      * <tbody>
-     * <tr><th>Input</th><th>Size     </th></tr>
-     * <tr><td>1    </td><td>18 x 18  </td></tr>
-     * <tr><td>2    </td><td>30 x 30  </td></tr>
-     * <tr><td>3    </td><td>42 x 42  </td></tr>
-     * <tr><td>4    </td><td>54 x 54  </td></tr>
-     * <tr><td>5    </td><td>66 x 66  </td></tr>
-     * <tr><td>6    </td><td>78 x 78  </td></tr>
-     * <tr><td>7    </td><td>90 x 90  </td></tr>
-     * <tr><td>8    </td><td>102 x 102</td></tr>
-     * <tr><td>9    </td><td>114 x 114</td></tr>
-     * <tr><td>10   </td><td>126 x 126</td></tr>
-     * <tr><td>11   </td><td>138 x 138</td></tr>
-     * <tr><td>12   </td><td>150 x 150</td></tr>
-     * <tr><td>13   </td><td>162 x 162</td></tr>
+     * <tr><th>Input</th><th>Size (modules)</th><th>Size (macromodules)</th></tr>
+     * <tr><td>0    </td><td>Any size      </td><td>Any size           </td></tr>
+     * <tr><td>1    </td><td>18 x 18       </td><td>3 x 3              </td></tr>
+     * <tr><td>2    </td><td>30 x 30       </td><td>5 x 5              </td></tr>
+     * <tr><td>3    </td><td>42 x 42       </td><td>7 x 7              </td></tr>
+     * <tr><td>4    </td><td>54 x 54       </td><td>9 x 9              </td></tr>
+     * <tr><td>5    </td><td>66 x 66       </td><td>11 x 11            </td></tr>
+     * <tr><td>6    </td><td>78 x 78       </td><td>13 x 13            </td></tr>
+     * <tr><td>7    </td><td>90 x 90       </td><td>15 x 15            </td></tr>
+     * <tr><td>8    </td><td>102 x 102     </td><td>17 x 17            </td></tr>
+     * <tr><td>9    </td><td>114 x 114     </td><td>19 x 19            </td></tr>
+     * <tr><td>10   </td><td>126 x 126     </td><td>21 x 21            </td></tr>
+     * <tr><td>11   </td><td>138 x 138     </td><td>23 x 23            </td></tr>
+     * <tr><td>12   </td><td>150 x 150     </td><td>25 x 25            </td></tr>
+     * <tr><td>13   </td><td>162 x 162     </td><td>27 x 27            </td></tr>
      * </tbody>
      * </table>
      *
-     * @param version symbol version
+     * @param version the symbol version
      */
     public void setPreferredVersion(int version) {
+        if (version < 0 || version > 13) {
+            throw new IllegalArgumentException("Invalid Grid Matrix version: " + version);
+        }
         preferredVersion = version;
     }
 
     /**
-     * Set the preferred amount of the symbol which should be dedicated to error
-     * correction data. Values should be selected from the following table:
+     * Returns the preferred symbol version, or {@code 0} if there is no preference.
+     *
+     * @return the preferred symbol version, or {@code 0} if there is no preference
+     */
+    public int getPreferredVersion() {
+        return preferredVersion;
+    }
+
+    /**
+     * Sets the preferred amount of the symbol which should be dedicated to error
+     * correction data. Values must be selected from the following table. If both
+     * the preferred version and the preferred ECC level are set, the preferred
+     * version takes precedence.
      *
      * <table>
      * <tbody>
      * <tr><th>Mode</th><th>Error Correction Capacity</th></tr>
+     * <tr><td>0   </td><td>Calculate automatically  </td></tr>
      * <tr><td>1   </td><td>Approximately 10%        </td></tr>
      * <tr><td>2   </td><td>Approximately 20%        </td></tr>
      * <tr><td>3   </td><td>Approximately 30%        </td></tr>
@@ -250,10 +276,22 @@ public class GridMatrix extends Symbol {
      * </tbody>
      * </table>
      *
-     * @param eccLevel error correction level
+     * @param eccLevel the preferred error correction level
      */
     public void setPreferredEccLevel(int eccLevel) {
+        if (eccLevel < 0 || eccLevel > 5) {
+            throw new IllegalArgumentException("Invalid Grid Matrix error correction level: " + eccLevel);
+        }
         preferredEccLevel = eccLevel;
+    }
+
+    /**
+     * Returns the preferred error correction level, or {@code 0} if there is no preference.
+     *
+     * @return the preferred error correction level, or {@code 0} if there is no preference
+     */
+    public int getPreferredEccLevel() {
+        return preferredEccLevel;
     }
 
     @Override
@@ -263,161 +301,86 @@ public class GridMatrix extends Symbol {
 
     @Override
     protected void encode() {
-        int size, modules, dark, error_number;
-        int auto_layers, min_layers, layers, auto_ecc_level, min_ecc_level, ecc_level;
+        int size, modules, dark;
+        int rec_layers, min_layers, layers, ecc_level;
+        int cw_capacity, cw_data_capacity, cw_ecc_capacity;
         int x, y, i;
-        int data_cw, input_latch = 0;
-        int data_max;
-        int length;
+        int data_cw;
 
-        for (i = 0; i < 1460; i++) {
-            word[i] = 0;
+        boolean tryGb2312 = (eciModeRequested == -1 || eciModeRequested == 29);
+        inputData = (tryGb2312 ? toGb2312Ints(content) : null);
+        if (inputData != null) {
+            eciMode = 29;
+            infoLine("ECI Mode: 29");
+            infoLine("ECI Charset: GB2312");
+        } else {
+            // GB2312 encoding didn't work, or user requested a different ECI mode
+            eciProcess();
         }
 
-        try {
-            Charset gb2312 = Charset.forName("GB2312");
-            if (gb2312.newEncoder().canEncode(content)) {
-                /* GB2312 will work, use Chinese compaction */
-                byte[] inputBytes = content.getBytes(gb2312);
-                inputData = new int[inputBytes.length];
-                length = 0;
-                for (i = 0; i < inputBytes.length; i++) {
-                    if (((inputBytes[i] & 0xFF) >= 0xA1) && ((inputBytes[i] & 0xFF) <= 0xF7)) {
-                        /* Double byte character */
-                        inputData[length] = ((inputBytes[i] & 0xFF) * 256) + (inputBytes[i + 1] & 0xFF);
-                        i++;
-                        length++;
-                    } else {
-                        /* Single byte character */
-                        inputData[length] = inputBytes[i] & 0xFF;
-                        length++;
-                    }
-                }
-                infoLine("Using GB2312 character encoding");
-                eciMode = 29;
-            } else {
-                /* GB2312 encoding won't work, use other ECI mode */
-                eciProcess(); // Get ECI mode
-                length = inputData.length;
-            }
-        } catch (UnsupportedCharsetException e) {
-            throw new OkapiInternalException("Byte conversion encoding error");
-        }
+        /* Build the binary bit stream */
+        StringBuilder binary = encodeGridMatrixBinary();
 
-        error_number = encodeGridMatrixBinary(length, readerInit);
-        if (error_number != 0) {
-            throw OkapiInputException.inputTooLong();
-        }
-
-        /* Determine the size of the symbol */
+        /* Determine the size and ECC level of the symbol */
         data_cw = binary.length() / 7;
-
-        auto_layers = 1;
-        for (i = 0; i < 13; i++) {
-            if (GM_RECOMMEND_CW[i] < data_cw) {
-                auto_layers = i + 1;
+        rec_layers = 13; // smallest version which can hold the data at the recommended ECC level
+        for (i = 12; i > 0; i--) {
+            if (GM_RECOMMEND_CW[i - 1] >= data_cw) {
+                rec_layers = i;
             }
         }
-
-        min_layers = 13;
+        min_layers = 13; // smallest version which can hold the data at the minimum recommended ECC level
         for (i = 12; i > 0; i--) {
-            if (GM_MAX_CW[(i - 1)] >= data_cw) {
+            if (GM_MAX_CW[i - 1] >= data_cw) {
                 min_layers = i;
             }
         }
-        layers = auto_layers;
-        auto_ecc_level = 3;
-        if (layers == 1) {
-            auto_ecc_level = 5;
-        }
-        if ((layers == 2) || (layers == 3)) {
-            auto_ecc_level = 4;
-        }
-        min_ecc_level = 1;
-        if (layers == 1) {
-            min_ecc_level = 4;
-        }
-        if ((layers == 2) || (layers == 3)) {
-            min_ecc_level = 2;
-        }
-        ecc_level = auto_ecc_level;
-
-        if ((preferredVersion >= 1) && (preferredVersion <= 13)) {
-            input_latch = 1;
-            if (preferredVersion > min_layers) {
-                layers = preferredVersion;
-            } else {
-                layers = min_layers;
+        if (preferredVersion != 0) {
+            // use user-selected version, use highest ECC level available for that version
+            layers = Math.max(preferredVersion, min_layers);
+            ecc_level = 5;
+            while (data_cw > GM_DATA_CODEWORDS[(5 * (layers - 1)) + (ecc_level - 1)]) {
+                ecc_level--;
             }
-        }
-
-        if (input_latch == 1) {
-            auto_ecc_level = 3;
-            if (layers == 1) {
-                auto_ecc_level = 5;
-            }
-            if ((layers == 2) || (layers == 3)) {
-                auto_ecc_level = 4;
-            }
-            ecc_level = auto_ecc_level;
-            if (data_cw > GM_DATA_CODEWORDS[(5 * (layers - 1)) + (ecc_level - 1)]) {
+        } else if (preferredEccLevel != 0) {
+            // use user-selected ECC level, use smallest version available for that ECC level
+            layers = min_layers;
+            int min_ecc_level = layers == 1 ? 4 :
+                                layers == 2 ? 2 : 1;
+            ecc_level = Math.max(preferredEccLevel, min_ecc_level);
+            while (layers <= 13 && data_cw > GM_DATA_CODEWORDS[(5 * (layers - 1)) + (ecc_level - 1)]) {
                 layers++;
             }
-        }
-
-        if (input_latch == 0) {
-            if ((preferredEccLevel >= 1) && (preferredEccLevel <= 5)) {
-                if (preferredEccLevel > min_ecc_level) {
-                    ecc_level = preferredEccLevel;
-                } else {
-                    ecc_level = min_ecc_level;
-                }
+            if (layers > 13) {
+                throw OkapiInputException.inputTooLong();
             }
-            if (data_cw > GM_DATA_CODEWORDS[(5 * (layers - 1)) + (ecc_level - 1)]) {
-                do {
-                    layers++;
-                } while ((data_cw > GM_DATA_CODEWORDS[(5 * (layers - 1)) + (ecc_level - 1)]) && (layers <= 13));
+        } else {
+            // no user preference, use version recommended by the spec and highest ECC level possible
+            layers = rec_layers;
+            ecc_level = 5;
+            while (data_cw > GM_DATA_CODEWORDS[(5 * (layers - 1)) + (ecc_level - 1)]) {
+                ecc_level--;
             }
         }
 
-        data_max = 1313;
-        switch (ecc_level) {
-            case 2:
-                data_max = 1167;
-                break;
-            case 3:
-                data_max = 1021;
-                break;
-            case 4:
-                data_max = 875;
-                break;
-            case 5:
-                data_max = 729;
-                break;
-        }
+        /* Add error correction codewords */
+        Arrays.fill(word, 0);
+        addErrorCorrection(binary, data_cw, layers, ecc_level);
 
-        if (data_cw > data_max) {
-            throw OkapiInputException.inputTooLong();
-        }
-
-        addErrorCorrection(data_cw, layers, ecc_level);
-        size = 6 + (layers * 12);
+        /* Log symbol information */
         modules = 1 + (layers * 2);
-
+        cw_capacity = 2 * modules * modules; // data + ECC
+        cw_data_capacity = GM_DATA_CODEWORDS[((layers - 1) * 5) + (ecc_level - 1)];
+        cw_ecc_capacity = cw_capacity - cw_data_capacity;
         infoLine("Layers: ", layers);
         infoLine("ECC Level: ", ecc_level);
         infoLine("Data Codewords: ", data_cw);
-        infoLine("ECC Codewords: ", GM_DATA_CODEWORDS[((layers - 1) * 5) + (ecc_level - 1)]);
+        infoLine("ECC Codewords: ", cw_ecc_capacity);
         infoLine("Grid Size: " + modules + " X " + modules);
 
+        /* Populate the grid */
+        size = 6 + (layers * 12);
         grid = new boolean[size * size];
-
-        for (x = 0; x < size; x++) {
-            for (y = 0; y < size; y++) {
-                grid[(y * size) + x] = false;
-            }
-        }
-
         placeDataInGrid(modules, size);
         addLayerId(size, layers, modules, ecc_level);
 
@@ -445,7 +408,6 @@ public class GridMatrix extends Symbol {
         rowCount = size;
         rowHeight = new int[rowCount];
         pattern = new String[rowCount];
-
         StringBuilder pat = new StringBuilder(size);
         for (x = 0; x < size; x++) {
             pattern[x] = bin2pat(grid, x * size, size, pat);
@@ -453,23 +415,22 @@ public class GridMatrix extends Symbol {
         }
     }
 
-    private int encodeGridMatrixBinary(int length, boolean reader) {
+    private StringBuilder encodeGridMatrixBinary() {
         /* Create a binary stream representation of the input data.
          7 sets are defined - Chinese characters, Numerals, Lower case letters, Upper case letters,
          Mixed numerals and letters, Control characters and 8-bit binary data */
         int sp, glyph = 0;
         Mode current_mode, next_mode, last_mode;
-        int c1, c2;
-        boolean done;
+        int c1, c2, i;
+        boolean withoutShift, done;
         int p = 0, ppos;
         int punt = 0;
         int number_pad_posn;
         int byte_count_posn = 0, byte_count = 0;
-        int shift, i;
+        int length = inputData.length;
         int[] numbuf = new int[3];
         Mode[] modeMap = calculateModeMap(length);
-
-        binary = new StringBuilder();
+        StringBuilder binary = new StringBuilder();
 
         sp = 0;
         current_mode = Mode.NULL;
@@ -477,15 +438,14 @@ public class GridMatrix extends Symbol {
 
         info("Encoding: ");
 
-        if (reader) {
+        if (readerInit) {
             binary.append("1010"); /* FNC3 - Reader Initialisation */
             info("INIT ");
         }
 
-        if ((eciMode != 3) && (eciMode != 29)) {
+        if (eciMode != 29) {
             binary.append("1100"); /* ECI */
-
-            if ((eciMode >= 0) && (eciMode <= 1023)) {
+            if (eciMode >= 0 && eciMode <= 1023) {
                 binary.append('0');
                 for (i = 0x200; i > 0; i = i >> 1) {
                     if ((eciMode & i) != 0) {
@@ -494,9 +454,7 @@ public class GridMatrix extends Symbol {
                         binary.append('0');
                     }
                 }
-            }
-
-            if ((eciMode >= 1024) && (eciMode <= 32767)) {
+            } else if (eciMode >= 1024 && eciMode <= 32767) {
                 binary.append("10");
                 for (i = 0x4000; i > 0; i = i >> 1) {
                     if ((eciMode & i) != 0) {
@@ -505,9 +463,7 @@ public class GridMatrix extends Symbol {
                         binary.append('0');
                     }
                 }
-            }
-
-            if ((eciMode >= 32768) && (eciMode <= 811799)) {
+            } else if (eciMode >= 32768 && eciMode <= 811799) {
                 binary.append("11");
                 for (i = 0x80000; i > 0; i = i >> 1) {
                     if ((eciMode & i) != 0) {
@@ -517,58 +473,57 @@ public class GridMatrix extends Symbol {
                     }
                 }
             }
-
             info("ECI ");
             infoSpace(eciMode);
         }
 
-        do {
-            next_mode = modeMap[sp];
+        while (sp < length) {
 
+            next_mode = modeMap[sp];
             if (next_mode != current_mode) {
                 switch (current_mode) {
                     case NULL:
                         switch (next_mode) {
-                            case GM_CHINESE:
+                            case CHINESE:
                                 binary.append("0001");
                                 break;
-                            case GM_NUMBER:
+                            case NUMBER:
                                 binary.append("0010");
                                 break;
-                            case GM_LOWER:
+                            case LOWER:
                                 binary.append("0011");
                                 break;
-                            case GM_UPPER:
+                            case UPPER:
                                 binary.append("0100");
                                 break;
-                            case GM_MIXED:
+                            case MIXED:
                                 binary.append("0101");
                                 break;
-                            case GM_BYTE:
+                            case BYTE:
                                 binary.append("0111");
                                 break;
                         }
                         break;
-                    case GM_CHINESE:
+                    case CHINESE:
                         switch (next_mode) {
-                            case GM_NUMBER:
+                            case NUMBER:
                                 binary.append("1111111100001");
                                 break; // 8161
-                            case GM_LOWER:
+                            case LOWER:
                                 binary.append("1111111100010");
                                 break; // 8162
-                            case GM_UPPER:
+                            case UPPER:
                                 binary.append("1111111100011");
                                 break; // 8163
-                            case GM_MIXED:
+                            case MIXED:
                                 binary.append("1111111100100");
                                 break; // 8164
-                            case GM_BYTE:
+                            case BYTE:
                                 binary.append("1111111100101");
                                 break; // 8165
                         }
                         break;
-                    case GM_NUMBER:
+                    case NUMBER:
                         /* add numeric block padding value */
                         switch (p) {
                             case 1:
@@ -583,81 +538,81 @@ public class GridMatrix extends Symbol {
                         }
 
                         switch (next_mode) {
-                            case GM_CHINESE:
+                            case CHINESE:
                                 binary.append("1111111011");
                                 break; // 1019
-                            case GM_LOWER:
+                            case LOWER:
                                 binary.append("1111111100");
                                 break; // 1020
-                            case GM_UPPER:
+                            case UPPER:
                                 binary.append("1111111101");
                                 break; // 1021
-                            case GM_MIXED:
+                            case MIXED:
                                 binary.append("1111111110");
                                 break; // 1022
-                            case GM_BYTE:
+                            case BYTE:
                                 binary.append("1111111111");
                                 break; // 1023
                         }
                         break;
-                    case GM_LOWER:
-                    case GM_UPPER:
+                    case LOWER:
+                    case UPPER:
                         switch (next_mode) {
-                            case GM_CHINESE:
+                            case CHINESE:
                                 binary.append("11100");
                                 break; // 28
-                            case GM_NUMBER:
+                            case NUMBER:
                                 binary.append("11101");
                                 break; // 29
-                            case GM_LOWER:
-                            case GM_UPPER:
+                            case LOWER:
+                            case UPPER:
                                 binary.append("11110");
                                 break; // 30
-                            case GM_MIXED:
+                            case MIXED:
                                 binary.append("1111100");
                                 break; // 124
-                            case GM_BYTE:
+                            case BYTE:
                                 binary.append("1111110");
                                 break; // 126
                         }
                         break;
-                    case GM_MIXED:
+                    case MIXED:
                         switch (next_mode) {
-                            case GM_CHINESE:
+                            case CHINESE:
                                 binary.append("1111110001");
                                 break; // 1009
-                            case GM_NUMBER:
+                            case NUMBER:
                                 binary.append("1111110010");
                                 break; // 1010
-                            case GM_LOWER:
+                            case LOWER:
                                 binary.append("1111110011");
                                 break; // 1011
-                            case GM_UPPER:
+                            case UPPER:
                                 binary.append("1111110100");
                                 break; // 1012
-                            case GM_BYTE:
+                            case BYTE:
                                 binary.append("1111110111");
                                 break; // 1015
                         }
                         break;
-                    case GM_BYTE:
+                    case BYTE:
                         /* add byte block length indicator */
-                        addByteCount(byte_count_posn, byte_count);
+                        addByteCount(binary, byte_count_posn, byte_count);
                         byte_count = 0;
                         switch (next_mode) {
-                            case GM_CHINESE:
+                            case CHINESE:
                                 binary.append("0001");
                                 break; // 1
-                            case GM_NUMBER:
+                            case NUMBER:
                                 binary.append("0010");
                                 break; // 2
-                            case GM_LOWER:
+                            case LOWER:
                                 binary.append("0011");
                                 break; // 3
-                            case GM_UPPER:
+                            case UPPER:
                                 binary.append("0100");
                                 break; // 4
-                            case GM_MIXED:
+                            case MIXED:
                                 binary.append("0101");
                                 break; // 5
                         }
@@ -665,22 +620,22 @@ public class GridMatrix extends Symbol {
                 }
 
                 switch (next_mode) {
-                    case GM_CHINESE:
+                    case CHINESE:
                         info("CHIN ");
                         break;
-                    case GM_NUMBER:
+                    case NUMBER:
                         info("NUMB ");
                         break;
-                    case GM_LOWER:
+                    case LOWER:
                         info("LOWR ");
                         break;
-                    case GM_UPPER:
+                    case UPPER:
                         info("UPPR ");
                         break;
-                    case GM_MIXED:
+                    case MIXED:
                         info("MIXD ");
                         break;
-                    case GM_BYTE:
+                    case BYTE:
                         info("BYTE ");
                         break;
                 }
@@ -690,13 +645,12 @@ public class GridMatrix extends Symbol {
             current_mode = next_mode;
 
             switch (current_mode) {
-                case GM_CHINESE:
+                case CHINESE:
                     done = false;
                     if (inputData[sp] > 0xff) {
                         /* GB2312 character */
                         c1 = (inputData[sp] & 0xff00) >> 8;
                         c2 = inputData[sp] & 0xff;
-
                         if ((c1 >= 0xa0) && (c1 <= 0xa9)) {
                             glyph = (0x60 * (c1 - 0xa1)) + (c2 - 0xa0);
                         }
@@ -705,26 +659,26 @@ public class GridMatrix extends Symbol {
                         }
                         done = true;
                     }
-                    if (!(done)) {
-                        if (sp != (length - 1)) {
-                            if ((inputData[sp] == 13) && (inputData[sp + 1] == 10)) {
-                                /* End of Line */
-                                glyph = 7776;
-                                sp++;
-                            }
+                    if (!done && sp + 1 != length) {
+                        if (inputData[sp] == '\r' && inputData[sp + 1] == '\n') {
+                            /* EOL */
+                            glyph = 7776;
+                            sp++;
                             done = true;
                         }
                     }
-                    if (!(done)) {
-                        if (sp != (length - 1)) {
-                            if (((inputData[sp] >= '0') && (inputData[sp] <= '9')) && ((inputData[sp + 1] >= '0') && (inputData[sp + 1] <= '9'))) {
-                                /* Two digits */
-                                glyph = 8033 + (10 * (inputData[sp] - '0')) + (inputData[sp + 1] - '0');
-                                sp++;
-                            }
+                    if (!done && sp + 1 != length) {
+                        if (inputData[sp] >= '0' &&
+                            inputData[sp] <= '9' &&
+                            inputData[sp + 1] >= '0' &&
+                            inputData[sp + 1] <= '9') {
+                            /* Two digits */
+                            glyph = 8033 + (10 * (inputData[sp] - '0')) + (inputData[sp + 1] - '0');
+                            sp++;
+                            done = true;
                         }
                     }
-                    if (!(done)) {
+                    if (!done) {
                         /* Byte value */
                         glyph = 7777 + inputData[sp];
                     }
@@ -741,7 +695,7 @@ public class GridMatrix extends Symbol {
                     sp++;
                     break;
 
-                case GM_NUMBER:
+                case NUMBER:
                     if (last_mode != current_mode) {
                         /* Reserve a space for numeric digit padding value (2 bits) */
                         number_pad_posn = binary.length();
@@ -750,12 +704,12 @@ public class GridMatrix extends Symbol {
                     ppos = -1;
 
                     /* Numeric compression can also include certain combinations of
-                     non-numeric character */
+                     non-numeric characters */
                     numbuf[0] = '0';
                     numbuf[1] = '0';
                     numbuf[2] = '0';
                     do {
-                        if ((inputData[sp] >= '0') && (inputData[sp] <= '9')) {
+                        if (inputData[sp] >= '0' && inputData[sp] <= '9') {
                             numbuf[p] = inputData[sp];
                             p++;
                         }
@@ -769,16 +723,13 @@ public class GridMatrix extends Symbol {
                                 ppos = p;
                                 break;
                         }
-                        if (sp < (length - 1)) {
-                            if ((inputData[sp] == 13) && (inputData[sp + 1] == 10)) {
-                                /* <end of line> */
-                                punt = inputData[sp];
-                                sp++;
-                                ppos = p;
-                            }
+                        if (sp + 1 < length && inputData[sp] == '\r' && inputData[sp + 1] == '\n') {
+                            punt = inputData[sp];
+                            sp++;
+                            ppos = p;
                         }
                         sp++;
-                    } while ((p < 3) && (sp < length));
+                    } while (p < 3 && sp < length && modeMap[sp] == Mode.NUMBER);
 
                     if (ppos != -1) {
                         switch (punt) {
@@ -797,7 +748,7 @@ public class GridMatrix extends Symbol {
                             case ',':
                                 glyph = 12;
                                 break;
-                            case 0x13:
+                            case '\r':
                                 glyph = 15;
                                 break;
                         }
@@ -806,7 +757,7 @@ public class GridMatrix extends Symbol {
 
                         infoSpace(glyph);
 
-                        for (i = 0x200; i > 0; i = i >> 1) {
+                        for (i = 0x200; i > 0; i >>= 1) {
                             if ((glyph & i) != 0) {
                                 binary.append('1');
                             } else {
@@ -818,7 +769,7 @@ public class GridMatrix extends Symbol {
                     glyph = (100 * (numbuf[0] - '0')) + (10 * (numbuf[1] - '0')) + (numbuf[2] - '0');
                     infoSpace(glyph);
 
-                    for (i = 0x200; i > 0; i = i >> 1) {
+                    for (i = 0x200; i > 0; i >>= 1) {
                         if ((glyph & i) != 0) {
                             binary.append('1');
                         } else {
@@ -827,22 +778,26 @@ public class GridMatrix extends Symbol {
                     }
                     break;
 
-                case GM_BYTE:
+                case BYTE:
                     if (last_mode != current_mode) {
                         /* Reserve space for byte block length indicator (9 bits) */
                         byte_count_posn = binary.length();
                     }
-                    if (byte_count == 512) {
+                    glyph = inputData[sp];
+                    int bytes = (glyph > 0xFF ? 2 : 1);
+                    if (byte_count + bytes > 512) {
                         /* Maximum byte block size is 512 bytes. If longer is needed then start a new block */
-                        addByteCount(byte_count_posn, byte_count);
+                        addByteCount(binary, byte_count_posn, byte_count);
                         binary.append("0111");
                         byte_count_posn = binary.length();
                         byte_count = 0;
                     }
-
-                    glyph = inputData[sp];
-                    infoSpace(glyph);
-                    for (i = 0x80; i > 0; i = i >> 1) {
+                    if (bytes == 2) {
+                        infoSpace(glyph >>> 8);
+                    }
+                    infoSpace(glyph & 0xFF);
+                    int mask = (bytes == 2 ? 0x8000 : 0x80);
+                    for (i = mask; i > 0; i >>= 1) {
                         if ((glyph & i) != 0) {
                             binary.append('1');
                         } else {
@@ -850,29 +805,18 @@ public class GridMatrix extends Symbol {
                         }
                     }
                     sp++;
-                    byte_count++;
+                    byte_count += bytes;
                     break;
 
-                case GM_MIXED:
-                    shift = 1;
-                    if ((inputData[sp] >= '0') && (inputData[sp] <= '9')) {
-                        shift = 0;
-                    }
-                    if ((inputData[sp] >= 'A') && (inputData[sp] <= 'Z')) {
-                        shift = 0;
-                    }
-                    if ((inputData[sp] >= 'a') && (inputData[sp] <= 'z')) {
-                        shift = 0;
-                    }
-                    if (inputData[sp] == ' ') {
-                        shift = 0;
-                    }
-
-                    if (shift == 0) {
+                case MIXED:
+                    withoutShift = (inputData[sp] >= '0' && inputData[sp] <= '9') ||
+                                   (inputData[sp] >= 'A' && inputData[sp] <= 'Z') ||
+                                   (inputData[sp] >= 'a' && inputData[sp] <= 'z') ||
+                                   (inputData[sp] == ' ');
+                    if (withoutShift) {
                         /* Mixed Mode character */
-                        glyph = positionOf((char) inputData[sp], MIXED_ALPHANUM_SET);
+                        glyph = positionOf(inputData[sp], MIXED_ALPHANUM_SET);
                         infoSpace(glyph);
-
                         for (i = 0x20; i > 0; i = i >> 1) {
                             if ((glyph & i) != 0) {
                                 binary.append('1');
@@ -883,31 +827,22 @@ public class GridMatrix extends Symbol {
                     } else {
                         /* Shift Mode character */
                         binary.append("1111110110"); /* 1014 - shift indicator */
-
-                        addShiftCharacter(inputData[sp]);
+                        addShiftCharacter(binary, inputData[sp]);
                     }
-
                     sp++;
                     break;
 
-                case GM_UPPER:
-                    shift = 1;
-                    if ((inputData[sp] >= 'A') && (inputData[sp] <= 'Z')) {
-                        shift = 0;
-                    }
-                    if (inputData[sp] == ' ') {
-                        shift = 0;
-                    }
-
-                    if (shift == 0) {
+                case UPPER:
+                    withoutShift = (inputData[sp] >= 'A' && inputData[sp] <= 'Z') ||
+                                   (inputData[sp] == ' ');
+                    if (withoutShift) {
                         /* Upper Case character */
-                        glyph = positionOf((char) inputData[sp], MIXED_ALPHANUM_SET) - 10;
+                        glyph = positionOf(inputData[sp], MIXED_ALPHANUM_SET) - 10;
                         if (glyph == 52) {
                             // Space character
                             glyph = 26;
                         }
                         infoSpace(glyph);
-
                         for (i = 0x10; i > 0; i = i >> 1) {
                             if ((glyph & i) != 0) {
                                 binary.append('1');
@@ -915,31 +850,21 @@ public class GridMatrix extends Symbol {
                                 binary.append('0');
                             }
                         }
-
                     } else {
                         /* Shift Mode character */
-                        binary.append("1111101"); /* 127 - shift indicator */
-
-                        addShiftCharacter(inputData[sp]);
+                        binary.append("1111101"); /* 125 - shift indicator */
+                        addShiftCharacter(binary, inputData[sp]);
                     }
-
                     sp++;
                     break;
 
-                case GM_LOWER:
-                    shift = 1;
-                    if ((inputData[sp] >= 'a') && (inputData[sp] <= 'z')) {
-                        shift = 0;
-                    }
-                    if (inputData[sp] == ' ') {
-                        shift = 0;
-                    }
-
-                    if (shift == 0) {
+                case LOWER:
+                    withoutShift = (inputData[sp] >= 'a' && inputData[sp] <= 'z') ||
+                                   (inputData[sp] == ' ');
+                    if (withoutShift) {
                         /* Lower Case character */
-                        glyph = positionOf((char) inputData[sp], MIXED_ALPHANUM_SET) - 36;
+                        glyph = positionOf(inputData[sp], MIXED_ALPHANUM_SET) - 36;
                         infoSpace(glyph);
-
                         for (i = 0x10; i > 0; i = i >> 1) {
                             if ((glyph & i) != 0) {
                                 binary.append('1');
@@ -947,26 +872,23 @@ public class GridMatrix extends Symbol {
                                 binary.append('0');
                             }
                         }
-
                     } else {
                         /* Shift Mode character */
-                        binary.append("1111101"); /* 127 - shift indicator */
-
-                        addShiftCharacter(inputData[sp]);
+                        binary.append("1111101"); /* 125 - shift indicator */
+                        addShiftCharacter(binary, inputData[sp]);
                     }
-
                     sp++;
                     break;
             }
-            if (binary.length() > 9191) {
-                return 1;
-            }
 
-        } while (sp < length);
+            if (binary.length() > 9191) {
+                throw OkapiInputException.inputTooLong();
+            }
+        }
 
         infoLine();
 
-        if (current_mode == Mode.GM_NUMBER) {
+        if (current_mode == Mode.NUMBER) {
             /* add numeric block padding value */
             switch (p) {
                 case 1:
@@ -981,27 +903,27 @@ public class GridMatrix extends Symbol {
             }
         }
 
-        if (current_mode == Mode.GM_BYTE) {
+        if (current_mode == Mode.BYTE) {
             /* Add byte block length indicator */
-            addByteCount(byte_count_posn, byte_count);
+            addByteCount(binary, byte_count_posn, byte_count);
         }
 
         /* Add "end of data" character */
         switch (current_mode) {
-            case GM_CHINESE:
+            case CHINESE:
                 binary.append("1111111100000");
                 break; // 8160
-            case GM_NUMBER:
+            case NUMBER:
                 binary.append("1111111010");
                 break; // 1018
-            case GM_LOWER:
-            case GM_UPPER:
+            case LOWER:
+            case UPPER:
                 binary.append("11011");
                 break; // 27
-            case GM_MIXED:
+            case MIXED:
                 binary.append("1111110000");
                 break; // 1008
-            case GM_BYTE:
+            case BYTE:
                 binary.append("0000");
                 break; // 0
         }
@@ -1016,44 +938,44 @@ public class GridMatrix extends Symbol {
         }
 
         if (binary.length() > 9191) {
-            return 1;
+            throw OkapiInputException.inputTooLong();
         }
 
-        return 0;
+        return binary;
     }
 
+    /** Calculates the data types / modes for the input, as described in Annex D. */
     private Mode[] calculateModeMap(int length) {
-        Mode[] modeMap = new Mode[length];
         int i;
         int digitStart, digitLength;
         boolean digits;
         int spaceStart, spaceLength;
         boolean spaces;
-        int[] segmentLength;
-        Mode[] segmentType;
-        int[] segmentStart;
-        int segmentCount;
+
+        // Exit early if there is nothing to encode
+        Mode[] modeMap = new Mode[length];
+        if (length == 0) {
+            return modeMap;
+        }
 
         // Step 1
         // Characters in GB2312 are encoded as Chinese characters
         for (i = 0; i < length; i++) {
             modeMap[i] = Mode.NULL;
             if (inputData[i] > 0xFF) {
-                modeMap[i] = Mode.GM_CHINESE;
+                modeMap[i] = Mode.CHINESE;
             }
         }
 
-        // Consecutive <end of line> characters, if preceeded by or followed
-        // by chinese characters, are encoded as chinese characters.
-        if (length > 3) {
+        // Consecutive <end of line> characters, if preceded by or followed
+        // by Chinese characters, are encoded as Chinese characters.
+        if (length >= 3) {
             i = 1;
             do {
-                if ((inputData[i] == 13) && (inputData[i + 1] == 10)) {
-                    // End of line (CR/LF)
-
-                    if (modeMap[i - 1] == Mode.GM_CHINESE) {
-                        modeMap[i] = Mode.GM_CHINESE;
-                        modeMap[i + 1] = Mode.GM_CHINESE;
+                if (inputData[i] == '\r' && inputData[i + 1] == '\n') {
+                    if (modeMap[i - 1] == Mode.CHINESE) {
+                        modeMap[i] = Mode.CHINESE;
+                        modeMap[i + 1] = Mode.CHINESE;
                     }
                     i += 2;
                 } else {
@@ -1063,140 +985,146 @@ public class GridMatrix extends Symbol {
 
             i = length - 3;
             do {
-                if ((inputData[i] == 13) && (inputData[i + 1] == 10)) {
-                    // End of line (CR/LF)
-                    if (modeMap[i + 2] == Mode.GM_CHINESE) {
-                        modeMap[i] = Mode.GM_CHINESE;
-                        modeMap[i + 1] = Mode.GM_CHINESE;
+                if (inputData[i] == '\r' && inputData[i + 1] == '\n') {
+                    if (modeMap[i + 2] == Mode.CHINESE) {
+                        modeMap[i] = Mode.CHINESE;
+                        modeMap[i + 1] = Mode.CHINESE;
                     }
                     i -= 2;
                 } else {
                     i--;
                 }
-            } while (i > 0);
+            } while (i >= 0);
         }
 
-        // Digit pairs between chinese characters encode as chinese characters.
+        // Digit pairs between Chinese characters encode as Chinese characters.
         digits = false;
         digitLength = 0;
         digitStart = 0;
-        for (i = 1; i < length - 1; i++) {
-            if ((inputData[i] >= 48) && (inputData[i] <= 57)) {
-                // '0' to '9'
-                if (digits == false) {
+        for (i = 1; i < length; i++) {
+            if (inputData[i] >= '0' && inputData[i] <= '9') {
+                if (!digits) {
                     digits = true;
                     digitLength = 1;
                     digitStart = i;
                 } else {
                     digitLength++;
                 }
-            } else {
-                if (digits == true) {
-                    if ((digitLength % 2) == 0) {
-                        if ((modeMap[digitStart - 1] == Mode.GM_CHINESE) &&
-                                (modeMap[i] == Mode.GM_CHINESE)) {
-                            for(int j = 0; j < digitLength; j++) {
-                                modeMap[i - j - 1] = Mode.GM_CHINESE;
-                            }
+            } else if (digits) {
+                if (digitLength % 2 == 0) {
+                    if (modeMap[digitStart - 1] == Mode.CHINESE && modeMap[i] == Mode.CHINESE) {
+                        for (int j = 0; j < digitLength; j++) {
+                            modeMap[i - j - 1] = Mode.CHINESE;
                         }
                     }
-                    digits = false;
                 }
+                digits = false;
             }
         }
 
-        // Step 2: all characters 'a' to 'z' are lowercase.
+        // Step 2: all characters 'a' to 'z' are lowercase
         for (i = 0; i < length; i++) {
-            if ((inputData[i] >= 97) && (inputData[i] <= 122)) {
-                modeMap[i] = Mode.GM_LOWER;
+            if (inputData[i] >= 'a' && inputData[i] <= 'z') {
+                modeMap[i] = Mode.LOWER;
             }
         }
 
-        // Step 3: all characters 'A' to 'Z' are uppercase.
+        // Step 3: all characters 'A' to 'Z' are uppercase
         for (i = 0; i < length; i++) {
-            if ((inputData[i] >= 65) && (inputData[i] <= 90)) {
-                modeMap[i] = Mode.GM_UPPER;
+            if (inputData[i] >= 'A' && inputData[i] <= 'Z') {
+                modeMap[i] = Mode.UPPER;
             }
         }
 
-        // Step 4: find consecutive <space> characters preceeded or followed
-        // by uppercase or lowercase.
+        // Step 4: find consecutive <space> characters preceded or followed by uppercase or lowercase
         spaces = false;
         spaceLength = 0;
         spaceStart = 0;
-        for (i = 1; i < length - 1; i++) {
-            if (inputData[i] == 32) {
-                if (spaces == false) {
+        for (i = 0; i <= length; i++) {
+            if (i < length && inputData[i] == ' ') {
+                if (!spaces) {
                     spaces = true;
                     spaceLength = 1;
                     spaceStart = i;
                 } else {
                     spaceLength++;
                 }
-            } else {
-                if (spaces == true) {
-
-                    Mode modeX = modeMap[spaceStart - 1];
-                    Mode modeY = modeMap[i];
-
-                    if ((modeX == Mode.GM_LOWER) || (modeX == Mode.GM_UPPER)) {
+            } else if (spaces) {
+                Mode modeX = (spaceStart > 0 ? modeMap[spaceStart - 1] : Mode.NULL);
+                Mode modeY = (i < length ? modeMap[i] : Mode.NULL);
+                if (modeX == Mode.LOWER || modeX == Mode.UPPER) {
+                    for (int j = 0; j < spaceLength; j++) {
+                        modeMap[i - j - 1] = modeX;
+                    }
+                } else {
+                    if (modeY == Mode.LOWER || modeY == Mode.UPPER) {
                         for (int j = 0; j < spaceLength; j++) {
-                            modeMap[i - j - 1] = modeX;
-                        }
-                    } else {
-                        if ((modeY == Mode.GM_LOWER) || (modeY == Mode.GM_UPPER)) {
-                            for (int j = 0; j < spaceLength; j++) {
-                                modeMap[i - j - 1] = modeY;
-                            }
+                            modeMap[i - j - 1] = modeY;
                         }
                     }
-                    spaces = false;
                 }
+                spaces = false;
             }
         }
 
         // Step 5: Unassigned characters '0' to '9' are assigned as numerals.
-        // Non-numeric characters in table 7 are also assigned as numerals.
-        for(i = 0; i < length; i++) {
-            if(modeMap[i] == Mode.NULL) {
-                if ((inputData[i] >= 48) && (inputData[i] <= 57)) {
-                    // '0' to '9'
-                    modeMap[i] = Mode.GM_NUMBER;
+        // Non-numeric characters in Table 6 are also assigned as numerals, if they follow the rules in 6.3.2.1:
+        // each group of three digits can include only one of them, and every group needs at least one digit.
+        int groupStart = 0;
+        int groupDigits = 0;
+        int groupOthers = 0;
+        for (i = 0; i <= length; i++) {
+            int c = (i < length && modeMap[i] == Mode.NULL ? inputData[i] : -1);
+            boolean digit = (c >= '0' && c <= '9');
+            boolean eol = (c == '\r' && i + 1 < length && inputData[i + 1] == '\n');
+            boolean other = (eol || c == ' ' || c == '+' || c == '-' || c == '.' || c == ',');
+            boolean isSecondOther = (other && groupOthers == 1);
+            if ((!digit && !other) || (isSecondOther && groupDigits > 0)) {
+                // end of the numerals, the last group can have fewer than three digits
+                if (groupDigits > 0) {
+                    Arrays.fill(modeMap, groupStart, i, Mode.NUMBER);
+                }
+                if (eol) {
+                    i++;
+                }
+                groupStart = i + 1;
+                groupDigits = 0;
+                groupOthers = 0;
+            } else {
+                if (isSecondOther) {
+                    // two non-numeric characters in a row, only the second one can be part of the group
+                    groupStart = i;
+                    groupOthers = 0;
+                }
+                if (digit) {
+                    groupDigits++;
                 } else {
-                    switch (inputData[i]) {
-                        case 32: // Space
-                        case 43: // '+'
-                        case 45: // '-'
-                        case 46: // "."
-                        case 44: // ","
-                            modeMap[i] = Mode.GM_NUMBER;
-                            break;
-                        case 13: // CR
-                            if (i < length - 1) {
-                                if (inputData[i + 1] == 10) { // LF
-                                    // <end of line>
-                                    modeMap[i] = Mode.GM_NUMBER;
-                                    modeMap[i + 1] = Mode.GM_NUMBER;
-                                }
-                            }
+                    groupOthers++;
+                    if (eol) {
+                        i++;
                     }
+                }
+                if (groupDigits == 3) {
+                    Arrays.fill(modeMap, groupStart, i + 1, Mode.NUMBER);
+                    groupStart = i + 1;
+                    groupDigits = 0;
+                    groupOthers = 0;
                 }
             }
         }
 
-        // Step 6: The remining unassigned bytes are assigned as 8-bit binary
-        for(i = 0; i < length; i++) {
+        // Step 6: The remaining unassigned bytes are assigned as 8-bit binary
+        for (i = 0; i < length; i++) {
             if (modeMap[i] == Mode.NULL) {
-                modeMap[i] = Mode.GM_BYTE;
+                modeMap[i] = Mode.BYTE;
             }
         }
 
-        // break into segments
-        segmentLength = new int[length];
-        segmentType = new Mode[length];
-        segmentStart = new int[length];
-
-        segmentCount = 0;
+        // Break into segments (with room to grow one later, if needed)
+        int[] segmentLength = new int[length + 1];
+        Mode[] segmentType = new Mode[length + 1];
+        int[] segmentStart = new int[length + 1];
+        int segmentCount = 0;
         segmentLength[0] = 1;
         segmentType[0] = modeMap[0];
         segmentStart[0] = 0;
@@ -1215,44 +1143,43 @@ public class GridMatrix extends Symbol {
         // a) It is not the start segment of the data stream
         // b) All characters are control characters
         // c) The length of the segment is no more than 3
-        // d) The previous segment is not chinese
-        if (segmentCount > 1) {
-            for (i = 1; i < segmentCount; i++) { // (a)
-                if ((segmentLength[i] <= 3) && (segmentType[i - 1] != Mode.GM_CHINESE)) { // (c) and (d)
+        // d) The previous segment is not Chinese
+        if (segmentCount >= 1) {
+            for (i = 1; i <= segmentCount; i++) { // (a)
+                if (segmentLength[i] <= 3 && segmentType[i - 1] != Mode.CHINESE) { // (c) and (d)
                     boolean controlLatch = true;
                     for (int j = 0; j < segmentLength[i]; j++) {
-                        boolean thischarLatch = false;
-                        for(int k = 0; k < 63; k++) {
-                            if (inputData[segmentStart[i] + j] == SHIFT_SET[k]) {
-                                thischarLatch = true;
-                            }
-                        }
-
-                        if (!(thischarLatch)) {
+                        boolean ctrl = (Arrays.binarySearch(SHIFT_SET, inputData[segmentStart[i] + j]) >= 0);
+                        if (!ctrl) {
                             // This character is not a control character
                             controlLatch = false;
+                            break;
                         }
                     }
-
                     if (controlLatch) { // (b)
-                        segmentType[i] = Mode.GM_CONTROL;
+                        segmentType[i] = Mode.CONTROL;
                     }
                 }
             }
         }
 
-        // Stages 7 to 9
-        if (segmentCount >= 3) {
+        // Steps 7 to 9 look at three segments at a time; if there are only two segments, add an empty
+        // third segment of the same type as the second, so that we can apply the same optimizations
+        if (segmentCount == 1) {
+            segmentCount++;
+            segmentType[2] = segmentType[1];
+            segmentStart[2] = segmentStart[1] + segmentLength[1];
+            segmentLength[2] = 0;
+        }
+
+        // Steps 7 to 9
+        if (segmentCount >= 2) {
             for (i = 0; i < segmentCount - 1; i++) {
                 Mode pm, tm, nm, lm;
                 int tl, nl, ll, position;
                 boolean lastSegment = false;
 
-                if (i == 0) {
-                    pm = Mode.NULL;
-                } else {
-                    pm = segmentType[i - 1];
-                }
+                pm = (i > 0 ? segmentType[i - 1] : Mode.NULL);
 
                 tm = segmentType[i];
                 tl = segmentLength[i];
@@ -1269,31 +1196,17 @@ public class GridMatrix extends Symbol {
                     lastSegment = true;
                 }
 
-                segmentType[i] = getBestMode(pm, tm, nm, lm, tl, nl, ll, position, lastSegment);
-
-                if (segmentType[i] == Mode.GM_CONTROL) {
-                    segmentType[i] = segmentType[i - 1];
+                Mode[] best = getBestModes(pm, tm, nm, lm, tl, nl, ll, position, lastSegment);
+                segmentType[i] = (best[0] != Mode.CONTROL ? best[0] : segmentType[i - 1]);
+                if (lastSegment) {
+                    segmentType[i + 1] = (best[1] != Mode.CONTROL ? best[1] : segmentType[i]);
+                    segmentType[i + 2] = (best[2] != Mode.CONTROL ? best[2] : segmentType[i + 1]);
                 }
             }
-
-            segmentType[i] = appxDnextSection;
-            segmentType[i + 1] = appxDlastSection;
-
-            if (segmentType[i] == Mode.GM_CONTROL) {
-                segmentType[i] = segmentType[i - 1];
-            }
-            if (segmentType[i + 1] == Mode.GM_CONTROL) {
-                segmentType[i + 1] = segmentType[i];
-            }
-
-// Uncomment these lines to override mode selection and generate symbol as shown
-// in image D.1 for the test data "AAT2556 电池充电器＋降压转换器 200mA至2A tel:86 019 82512738"
-//            segmentType[9] = gmMode.GM_LOWER;
-//            segmentType[10] = gmMode.GM_LOWER;
         }
 
         // Copy segments back to modeMap
-        for (i = 0; i < segmentCount; i++) {
+        for (i = 0; i <= segmentCount; i++) {
             for (int j = 0; j < segmentLength[i]; j++) {
                 modeMap[segmentStart[i] + j] = segmentType[i];
             }
@@ -1302,155 +1215,77 @@ public class GridMatrix extends Symbol {
         return modeMap;
     }
 
-    private boolean isTransitionValid(Mode previousMode, Mode thisMode) {
-        // Filters possible encoding data types from table D.1
-        boolean isValid = false;
-
-        switch (previousMode) {
-            case GM_CHINESE:
-                switch (thisMode) {
-                    case GM_CHINESE:
-                    case GM_BYTE:
-                        isValid = true;
-                        break;
-                }
-                break;
-            case GM_NUMBER:
-                switch (thisMode) {
-                    case GM_NUMBER:
-                    case GM_MIXED:
-                    case GM_BYTE:
-                    case GM_CHINESE:
-                        isValid = true;
-                        break;
-                }
-                break;
-            case GM_LOWER:
-                switch (thisMode) {
-                    case GM_LOWER:
-                    case GM_MIXED:
-                    case GM_BYTE:
-                    case GM_CHINESE:
-                        isValid = true;
-                        break;
-                }
-                break;
-            case GM_UPPER:
-                switch (thisMode) {
-                    case GM_UPPER:
-                    case GM_MIXED:
-                    case GM_BYTE:
-                    case GM_CHINESE:
-                        isValid = true;
-                        break;
-                }
-                break;
-            case GM_CONTROL:
-                switch (thisMode) {
-                    case GM_CONTROL:
-                    case GM_BYTE:
-                    case GM_CHINESE:
-                        isValid = true;
-                        break;
-                }
-                break;
-            case GM_BYTE:
-                switch (thisMode) {
-                    case GM_BYTE:
-                    case GM_CHINESE:
-                        isValid = true;
-                        break;
-                }
-                break;
-        }
-
-        return isValid;
-    }
-
-    private Mode intToMode(int input) {
-        Mode retVal;
-
-        switch (input) {
-            case 1:
-                retVal = Mode.GM_CHINESE;
-                break;
-            case 2:
-                retVal = Mode.GM_BYTE;
-                break;
-            case 3:
-                retVal = Mode.GM_CONTROL;
-                break;
-            case 4:
-                retVal = Mode.GM_MIXED;
-                break;
-            case 5:
-                retVal = Mode.GM_UPPER;
-                break;
-            case 6:
-                retVal = Mode.GM_LOWER;
-                break;
-            case 7:
-                retVal = Mode.GM_NUMBER;
-                break;
-            default:
-                retVal = Mode.NULL;
-                break;
-        }
-
-        return retVal;
-    }
-
-    private Mode getBestMode(Mode pm, Mode tm, Mode nm, Mode lm, int tl, int nl, int ll, int position, boolean lastSegment) {
-        int tmi, nmi, lmi;
-        Mode bestMode = tm;
-        int binaryLength;
+    /** Returns the modes which use the fewest bits for the current segment and the next two segments, per Annex D. */
+    private Mode[] getBestModes(Mode pm, Mode tm, Mode nm, Mode lm, int tl, int nl, int ll, int position, boolean lastSegment) {
+        Mode[] best = { tm, nm, lm };
         int bestBinaryLength = Integer.MAX_VALUE;
-
-        for(tmi = 1; tmi < 8; tmi++) {
-            if (isTransitionValid(tm, intToMode(tmi))) {
-                for(nmi = 1; nmi < 8; nmi++) {
-                    if (isTransitionValid(nm, intToMode(nmi))) {
-                        for (lmi = 1; lmi < 8; lmi++) {
-                            if (isTransitionValid(lm, intToMode(lmi))) {
-                                binaryLength = getBinaryLength(pm, intToMode(tmi), intToMode(nmi), intToMode(lmi), tl, nl, ll, position, lastSegment);
-                                if (binaryLength <= bestBinaryLength) {
-                                    bestMode = intToMode(tmi);
-                                    appxDnextSection = intToMode(nmi);
-                                    appxDlastSection = intToMode(lmi);
-                                    bestBinaryLength = binaryLength;
-                                }
-                            }
-                        }
+        for (Mode thisMode : getPossibleModes(tm)) {
+            for (Mode nextMode : getPossibleModes(nm)) {
+                for (Mode lastMode : getPossibleModes(lm)) {
+                    int binaryLength = getBinaryLength(inputData, pm, thisMode, nextMode, lastMode, tl, nl, ll, position, lastSegment);
+                    if (binaryLength <= bestBinaryLength) {
+                        best[0] = thisMode;
+                        best[1] = nextMode;
+                        best[2] = lastMode;
+                        bestBinaryLength = binaryLength;
                     }
                 }
             }
         }
-
-        return bestMode;
+        return best;
     }
 
-    private int getBinaryLength(Mode pm, Mode tm, Mode nm, Mode lm, int tl, int nl, int ll, int position, boolean lastSegment) {
+    /**
+     * Returns the modes that a segment of the specified type can be encoded in, per Table D.1 in the spec. The order
+     * matters: if there is a tie, the last mode wins. Per Annex D, the last mode is the segment's original type, and
+     * the other modes are in order of type priority (Chinese, 8-bit binary, control, mixed, uppercase, lowercase, numeral).
+     */
+    private static Mode[] getPossibleModes(Mode type) {
+        switch (type) {
+            case CHINESE:
+                return new Mode[] { Mode.BYTE, Mode.CHINESE };
+            case NUMBER:
+                return new Mode[] { Mode.CHINESE, Mode.BYTE, Mode.MIXED, Mode.NUMBER };
+            case LOWER:
+                return new Mode[] { Mode.CHINESE, Mode.BYTE, Mode.MIXED, Mode.LOWER };
+            case UPPER:
+                return new Mode[] { Mode.CHINESE, Mode.BYTE, Mode.MIXED, Mode.UPPER };
+            case CONTROL:
+                return new Mode[] { Mode.CHINESE, Mode.BYTE, Mode.CONTROL };
+            case BYTE:
+                return new Mode[] { Mode.CHINESE, Mode.BYTE };
+            default:
+                throw new OkapiInternalException("Unexpected segment type: " + type);
+        }
+    }
 
-        int binaryLength = getChunkLength(pm, tm, tl, position);
-        binaryLength += getChunkLength(tm, nm, nl, (position + tl));
-        binaryLength += getChunkLength(nm, lm, ll, (position + tl + nl));
+    private static int getBinaryLength(int[] inputData, Mode pm, Mode tm, Mode nm, Mode lm, int tl, int nl, int ll, int start, boolean lastSegment) {
+
+        int binaryLength = getChunkLength(inputData, start, tl, pm, tm);          // prev -> this
+        if (tm == Mode.CONTROL) tm = pm;                                          // control chars use shifts, so mode before applies after
+
+        binaryLength += getChunkLength(inputData, (start + tl), nl, tm, nm);      // this -> next
+        if (nm == Mode.CONTROL) nm = tm;                                          // control chars use shifts, so mode before applies after
+
+        binaryLength += getChunkLength(inputData, (start + tl + nl), ll, nm, lm); // next -> last
+        if (lm == Mode.CONTROL) lm = nm;                                          // control chars use shifts, so mode before applies after
 
         if (lastSegment) {
             switch (lm) {
-                case GM_CHINESE:
+                case CHINESE:
                     binaryLength += 13;
                     break;
-                case GM_NUMBER:
+                case NUMBER:
                     binaryLength += 10;
                     break;
-                case GM_LOWER:
-                case GM_UPPER:
+                case LOWER:
+                case UPPER:
                     binaryLength += 5;
                     break;
-                case GM_MIXED:
+                case MIXED:
                     binaryLength += 10;
                     break;
-                case GM_BYTE:
+                case BYTE:
                     binaryLength += 4;
                     break;
             }
@@ -1459,238 +1294,197 @@ public class GridMatrix extends Symbol {
         return binaryLength;
     }
 
-    private int getChunkLength(Mode lastMode, Mode thisMode, int thisLength, int position) {
-        int byteLength;
+    private static int getChunkLength(int[] inputData, int start, int length, Mode lastMode, Mode thisMode) {
 
+        // calculate cost of encoding
+        int bits;
         switch (thisMode) {
-            case GM_CHINESE:
-                byteLength = calcChineseLength(position, thisLength);
+            case CHINESE:
+                bits = calcChineseLength(inputData, start, length);
                 break;
-            case GM_NUMBER:
-                byteLength = calcNumberLength(position, thisLength);
+            case NUMBER:
+                bits = calcNumberLength(inputData, start, length);
                 break;
-            case GM_LOWER:
-                byteLength = 5 * thisLength;
+            case LOWER:
+                bits = 5 * length;
                 break;
-            case GM_UPPER:
-                byteLength = 5 * thisLength;
+            case UPPER:
+                bits = 5 * length;
                 break;
-            case GM_MIXED:
-                byteLength = calcMixedLength(position, thisLength);
+            case MIXED:
+                bits = calcMixedLength(inputData, start, length);
                 break;
-            case GM_CONTROL:
-                byteLength = 6 * thisLength;
+            case CONTROL:
+                bits = 6 * length;
                 break;
+            case BYTE:
             default:
-            //case GM_BYTE:
-                byteLength = calcByteLength(position, thisLength);
+                bits = calcByteLength(inputData, start, length);
                 break;
         }
 
+        // calculate cost of switching
         switch (lastMode) {
             case NULL:
-                byteLength += 4;
+                bits += 4;
                 break;
-            case GM_CHINESE:
-                if ((thisMode != Mode.GM_CHINESE) && (thisMode != Mode.GM_CONTROL)) {
-                    byteLength += 13;
+            case CHINESE:
+                if (thisMode == Mode.CONTROL) {
+                    bits += 100; // invalid encoding
+                } else if (thisMode != Mode.CHINESE) {
+                    bits += 13;
                 }
                 break;
-            case GM_NUMBER:
-                if ((thisMode != Mode.GM_CHINESE) && (thisMode != Mode.GM_CONTROL)) {
-                    byteLength += 10;
+            case NUMBER:
+                if (thisMode == Mode.CONTROL) {
+                    bits += 100; // invalid encoding
+                } else if (thisMode != Mode.NUMBER) {
+                    bits += 10;
                 }
                 break;
-            case GM_LOWER:
+            case LOWER:
                 switch (thisMode) {
-                    case GM_CHINESE:
-                    case GM_NUMBER:
-                    case GM_UPPER:
-                        byteLength += 5;
+                    case CHINESE:
+                    case NUMBER:
+                    case UPPER:
+                        bits += 5;
                         break;
-                    case GM_MIXED:
-                    case GM_CONTROL:
-                    case GM_BYTE:
-                        byteLength += 7;
+                    case MIXED:
+                    case BYTE:
+                        bits += 7;
+                        break;
+                    case CONTROL:
+                        bits += 7 * length; // one shift per char
                         break;
                 }
                 break;
-            case GM_UPPER:
+            case UPPER:
                 switch (thisMode) {
-                    case GM_CHINESE:
-                    case GM_NUMBER:
-                    case GM_LOWER:
-                        byteLength += 5;
+                    case CHINESE:
+                    case NUMBER:
+                    case LOWER:
+                        bits += 5;
                         break;
-                    case GM_MIXED:
-                    case GM_CONTROL:
-                    case GM_BYTE:
-                        byteLength += 7;
+                    case MIXED:
+                    case BYTE:
+                        bits += 7;
+                        break;
+                    case CONTROL:
+                        bits += 7 * length; // one shift per char
                         break;
                 }
                 break;
-            case GM_MIXED:
-                if (thisMode != Mode.GM_MIXED) {
-                    byteLength += 10;
+            case MIXED:
+                if (thisMode == Mode.CONTROL) {
+                    bits += 10 * length; // one shift per char
+                } else if (thisMode != Mode.MIXED) {
+                    bits += 10;
                 }
                 break;
-            case GM_BYTE:
-                if (thisMode != Mode.GM_BYTE) {
-                    byteLength += 4;
+            case BYTE:
+                if (thisMode == Mode.CONTROL) {
+                    bits += 100; // invalid encoding
+                } else if (thisMode != Mode.BYTE) {
+                    bits += 4;
                 }
                 break;
         }
 
-        if ((lastMode != Mode.GM_BYTE) && (thisMode == Mode.GM_BYTE)) {
-            byteLength += 9;
+        // add run length bits
+        if (lastMode != Mode.BYTE && thisMode == Mode.BYTE) {
+            bits += 9;
         }
 
-        if ((lastMode != Mode.GM_NUMBER) && (thisMode == Mode.GM_NUMBER)) {
-            byteLength += 2;
+        // add padding digit count bits
+        if (lastMode != Mode.NUMBER && thisMode == Mode.NUMBER) {
+            bits += 2;
         }
 
-        return byteLength;
+        return bits;
     }
 
-    private int calcChineseLength(int position, int length) {
-        int i = 0;
+    /** Calculates the bit length of encoding the specified section in Chinese mode (see Table 4 and Section 6.3.1). */
+    private static int calcChineseLength(int[] inputData, int start, int length) {
         int bits = 0;
-
-        do {
+        for (int i = 0; i < length; i++) {
             bits += 13;
-
-            if (i < length) {
-                if ((inputData[position + i] == 13) && (inputData[position + i + 1] == 10)) {
-                    // <end of line>
+            if (i + 1 < length) {
+                if (inputData[start + i] == '\r' &&
+                    inputData[start + i + 1] == '\n') {
                     i++;
                 }
-
-                if (((inputData[position + i] >= 48) && (inputData[position + i] <= 57)) &&
-                       ((inputData[position + i + 1] >= 48) && (inputData[position + i + 1] <= 57))) {
-                    // two digits
+                if (inputData[start + i] >= '0' &&
+                    inputData[start + i] <= '9' &&
+                    inputData[start + i + 1] >= '0' &&
+                    inputData[start + i + 1] <= '9') {
                     i++;
                 }
             }
-            i++;
-        } while (i < length);
-
+        }
         return bits;
     }
 
-    private int calcMixedLength(int position, int length) {
-        int bits = 0;
-        int i;
+    /** Calculates the bit length of encoding the specified section in number mode (see Table 4 and Section 6.3.2). */
+    private static int calcNumberLength(int[] inputData, int start, int length) {
+        int digits = 0;
+        int others = 0;
+        for (int i = start; i < start + length; i++) {
+            if (inputData[i] >= '0' && inputData[i] <= '9') {
+                digits++;
+            } else if (inputData[i] != '\n') { // sequence "\r\n" counts once
+                others++;
+            }
+        }
+        int codes = ((digits + 2) / 3) + others;
+        return 10 * codes;
+    }
 
-        for (i = 0; i < length; i++) {
+    /** Calculates the bit length of encoding the specified section in mixed mode (see Table 4, Table 9 and Section 6.3.5). */
+    private static int calcMixedLength(int[] inputData, int start, int length) {
+        int bits = 0;
+        for (int i = 0; i < length; i++) {
             bits += 6;
-            for(int k = 0; k < 63; k++) {
-                if (inputData[position + i] == SHIFT_SET[k]) {
-                    bits += 10;
-                }
-            }
-        }
-
-        return bits;
-    }
-
-    private int calcNumberLength(int position, int length) {
-        int i;
-        int bits = 0;
-        int numbers = 0;
-        int nonnumbers = 0;
-
-        for (i = 0; i < length; i++) {
-            if ((inputData[position + i] >= 48) && (inputData[position + i] <= 57)) {
-                numbers++;
-            } else {
-                nonnumbers++;
-            }
-
-            if (i != 0) {
-                if ((inputData[position + i] == 10) && (inputData[position + i - 1] == 13)) {
-                    // <end of line>
-                    nonnumbers--;
-                }
-            }
-
-            if (numbers == 3) {
-                if (nonnumbers == 1) {
-                    bits += 20;
-                } else {
-                    bits += 10;
-                }
-                if (nonnumbers > 1) {
-                    // Invalid encoding
-                    bits += 100;
-                }
-                numbers = 0;
-                nonnumbers = 0;
-            }
-        }
-
-        if (numbers > 0) {
-            if (nonnumbers == 1) {
-                bits += 20;
-            } else {
+            boolean ctrl = (Arrays.binarySearch(SHIFT_SET, inputData[start + i]) >= 0);
+            if (ctrl) {
                 bits += 10;
             }
         }
-
-        if (nonnumbers > 1) {
-            // Invalid
-            bits += 100;
-        }
-
-        if (!((inputData[position + i - 1] >= 48) && (inputData[position + i - 1] <= 57))) {
-            // Data must end with a digit
-            bits += 100;
-        }
-
-
         return bits;
     }
 
-    private int calcByteLength(int position, int length) {
-        int i;
+    /** Calculates the bit length of encoding the specified section in byte mode (see Table 4 and Section 6.3.7). */
+    private static int calcByteLength(int[] inputData, int start, int length) {
         int bits = 0;
-
-        for (i = 0; i < length; i++) {
-            if (inputData[position + i] <= 0xFF) {
+        for (int i = 0; i < length; i++) {
+            if (inputData[start + i] <= 0xFF) {
                 bits += 8;
             } else {
                 bits += 16;
             }
         }
-
         return bits;
     }
 
-    private void addByteCount(int byte_count_posn, int byte_count) {
-        /* Add the length indicator for byte encoded blocks */
+    /** Adds the length indicator for byte-encoded blocks. */
+    private static void addByteCount(StringBuilder binary, int byte_count_posn, int byte_count) {
         for (int i = 0; i < 9; i++) {
-            if ((byte_count & (0x100 >> i)) != 0) {
-                binary.insert(byte_count_posn + i, '0');
-            } else {
+            if (((byte_count - 1) & (0x100 >> i)) != 0) {
                 binary.insert(byte_count_posn + i, '1');
+            } else {
+                binary.insert(byte_count_posn + i, '0');
             }
         }
     }
 
-    void addShiftCharacter(int shifty) {
-        /* Add a control character to the data stream */
-        int i;
-        int glyph = 0;
+    /** Adds a control character to the data stream. */
+    private void addShiftCharacter(StringBuilder binary, int shifty) {
 
-        for (i = 0; i < 64; i++) {
-            if (SHIFT_SET[i] == shifty) {
-                glyph = i;
-            }
-        }
+        int glyph = positionOf(shifty, SHIFT_SET);
 
         info("SHT/");
         infoSpace(glyph);
 
-        for (i = 0x20; i > 0; i = i >> 1) {
+        for (int i = 0x20; i > 0; i = i >> 1) {
             if ((glyph & i) != 0) {
                 binary.append('1');
             } else {
@@ -1699,24 +1493,17 @@ public class GridMatrix extends Symbol {
         }
     }
 
-    private void addErrorCorrection(int data_posn, int layers, int ecc_level) {
-        int data_cw, i, j, wp;
-        int n1, b1, n2, b2, e1, b3, e2;
+    private void addErrorCorrection(StringBuilder binary, int data_posn, int layers, int ecc_level) {
+
         int block_size, data_size, ecc_size;
-        int[] data = new int[1320];
+        int data_cw = GM_DATA_CODEWORDS[((layers - 1) * 5) + (ecc_level - 1)];
+        int[] data = new int[data_cw];
         int[] block = new int[130];
         int[] data_block = new int[115];
-        int[] ecc_block = new int[70];
 
-        data_cw = GM_DATA_CODEWORDS[((layers - 1) * 5) + (ecc_level - 1)];
-
-        for (i = 0; i < 1320; i++) {
-            data[i] = 0;
-        }
-
-        /* Convert from binary sream to 7-bit codewords */
-        for (i = 0; i < data_posn; i++) {
-            for (j = 0; j < 7; j++) {
+        /* Convert from binary stream to 7-bit codewords */
+        for (int i = 0; i < data_posn; i++) {
+            for (int j = 0; j < 7; j++) {
                 if (binary.charAt((i * 7) + j) == '1') {
                     data[i] += 0x40 >> j;
                 }
@@ -1724,33 +1511,35 @@ public class GridMatrix extends Symbol {
         }
 
         info("Codewords: ");
-        for (i = 0; i < data_posn; i++) {
+        for (int i = 0; i < data_posn; i++) {
             infoSpace(data[i]);
         }
         infoLine();
 
-        /* Add padding codewords */
-        data[data_posn] = 0x00;
-        for (i = (data_posn + 1); i < data_cw; i++) {
-            if ((i & 1) != 0) {
-                data[i] = 0x7e;
-            } else {
-                data[i] = 0x00;
+        /* Add padding codewords, if needed */
+        if (data_posn < data_cw) {
+            data[data_posn] = 0x00;
+            for (int i = (data_posn + 1); i < data_cw; i++) {
+                if ((i & 1) != 0) {
+                    data[i] = 0x7e;
+                } else {
+                    data[i] = 0x00;
+                }
             }
         }
 
         /* Get block sizes */
-        n1 = GM_N1[(layers - 1)];
-        b1 = GM_B1[(layers - 1)];
-        n2 = n1 - 1;
-        b2 = GM_B2[(layers - 1)];
-        e1 = GM_EBEB[((layers - 1) * 20) + ((ecc_level - 1) * 4)];
-        b3 = GM_EBEB[((layers - 1) * 20) + ((ecc_level - 1) * 4) + 1];
-        e2 = GM_EBEB[((layers - 1) * 20) + ((ecc_level - 1) * 4) + 2];
+        int n1 = GM_N1[(layers - 1)];
+        int b1 = GM_B1[(layers - 1)];
+        int n2 = n1 - 1;
+        int b2 = GM_B2[(layers - 1)];
+        int e1 = GM_EBEB[((layers - 1) * 20) + ((ecc_level - 1) * 4)];
+        int b3 = GM_EBEB[((layers - 1) * 20) + ((ecc_level - 1) * 4) + 1];
+        int e2 = GM_EBEB[((layers - 1) * 20) + ((ecc_level - 1) * 4) + 2];
 
         /* Split the data into blocks */
-        wp = 0;
-        for (i = 0; i < (b1 + b2); i++) {
+        int wp = 0;
+        for (int i = 0; i < (b1 + b2); i++) {
             if (i < b1) {
                 block_size = n1;
             } else {
@@ -1763,26 +1552,26 @@ public class GridMatrix extends Symbol {
             }
             data_size = block_size - ecc_size;
 
-            /* printf("block %d/%d: data %d / ecc %d\n", i + 1, (b1 + b2), data_size, ecc_size);*/
-            for (j = 0; j < data_size; j++) {
+            for (int j = 0; j < data_size; j++) {
                 data_block[j] = data[wp];
                 wp++;
             }
 
             /* Calculate ECC data for this block */
+            int[] ecc_block = new int[ecc_size];
             ReedSolomon rs = ReedSolomon.get(0x89, ecc_size, 1, true);
             int[] result = rs.encode(data_size, data_block);
             System.arraycopy(result, 0, ecc_block, 0, ecc_size);
 
             /* Correct error correction data but in reverse order */
-            for (j = 0; j < data_size; j++) {
+            for (int j = 0; j < data_size; j++) {
                 block[j] = data_block[j];
             }
-            for (j = 0; j < ecc_size; j++) {
+            for (int j = 0; j < ecc_size; j++) {
                 block[(j + data_size)] = ecc_block[ecc_size - j - 1];
             }
 
-            for (j = 0; j < n2; j++) {
+            for (int j = 0; j < n2; j++) {
                 word[((b1 + b2) * j) + i] = block[j];
             }
             if (block_size == n1) {
@@ -1791,78 +1580,45 @@ public class GridMatrix extends Symbol {
         }
     }
 
+    /** Places the codewords into their macromodules. */
     private void placeDataInGrid(int modules, int size) {
-        int x, y, macromodule, offset;
-
-        offset = 13 - ((modules - 1) / 2);
-        for (y = 0; y < modules; y++) {
-            for (x = 0; x < modules; x++) {
-                macromodule = GM_MACRO_MATRIX[((y + offset) * 27) + (x + offset)];
+        int offset = 13 - ((modules - 1) / 2);
+        for (int y = 0; y < modules; y++) {
+            for (int x = 0; x < modules; x++) {
+                int macromodule = GM_MACRO_MATRIX[((y + offset) * 27) + (x + offset)];
                 placeMacroModule(x, y, word[macromodule * 2], word[(macromodule * 2) + 1], size);
             }
         }
     }
 
-    void placeMacroModule(int x, int y, int word1, int word2, int size) {
-        int i, j;
-
-        i = (x * 6) + 1;
-        j = (y * 6) + 1;
-
-        if ((word2 & 0x40) != 0) {
-            grid[(j * size) + i + 2] = true;
-        }
-        if ((word2 & 0x20) != 0) {
-            grid[(j * size) + i + 3] = true;
-        }
-        if ((word2 & 0x10) != 0) {
-            grid[((j + 1) * size) + i] = true;
-        }
-        if ((word2 & 0x08) != 0) {
-            grid[((j + 1) * size) + i + 1] = true;
-        }
-        if ((word2 & 0x04) != 0) {
-            grid[((j + 1) * size) + i + 2] = true;
-        }
-        if ((word2 & 0x02) != 0) {
-            grid[((j + 1) * size) + i + 3] = true;
-        }
-        if ((word2 & 0x01) != 0) {
-            grid[((j + 2) * size) + i] = true;
-        }
-        if ((word1 & 0x40) != 0) {
-            grid[((j + 2) * size) + i + 1] = true;
-        }
-        if ((word1 & 0x20) != 0) {
-            grid[((j + 2) * size) + i + 2] = true;
-        }
-        if ((word1 & 0x10) != 0) {
-            grid[((j + 2) * size) + i + 3] = true;
-        }
-        if ((word1 & 0x08) != 0) {
-            grid[((j + 3) * size) + i] = true;
-        }
-        if ((word1 & 0x04) != 0) {
-            grid[((j + 3) * size) + i + 1] = true;
-        }
-        if ((word1 & 0x02) != 0) {
-            grid[((j + 3) * size) + i + 2] = true;
-        }
-        if ((word1 & 0x01) != 0) {
-            grid[((j + 3) * size) + i + 3] = true;
-        }
+    /** Places the two specified 7-bit codewords into their macromodule. */
+    private void placeMacroModule(int x, int y, int word1, int word2, int size) {
+        int i = (x * 6) + 1;
+        int j = (y * 6) + 1;
+        grid[(j * size) + i + 2] = ((word2 & 0x40) != 0);
+        grid[(j * size) + i + 3] = ((word2 & 0x20) != 0);
+        grid[((j + 1) * size) + i] = ((word2 & 0x10) != 0);
+        grid[((j + 1) * size) + i + 1] = ((word2 & 0x08) != 0);
+        grid[((j + 1) * size) + i + 2] = ((word2 & 0x04) != 0);
+        grid[((j + 1) * size) + i + 3] = ((word2 & 0x02) != 0);
+        grid[((j + 2) * size) + i] = ((word2 & 0x01) != 0);
+        grid[((j + 2) * size) + i + 1] = ((word1 & 0x40) != 0);
+        grid[((j + 2) * size) + i + 2] = ((word1 & 0x20) != 0);
+        grid[((j + 2) * size) + i + 3] = ((word1 & 0x10) != 0);
+        grid[((j + 3) * size) + i] = ((word1 & 0x08) != 0);
+        grid[((j + 3) * size) + i + 1] = ((word1 & 0x04) != 0);
+        grid[((j + 3) * size) + i + 2] = ((word1 & 0x02) != 0);
+        grid[((j + 3) * size) + i + 3] = ((word1 & 0x01) != 0);
     }
 
+    /** Places the layer ID into each macromodule. */
     private void addLayerId(int size, int layers, int modules, int ecc_level) {
-        /* Place the layer ID into each macromodule */
 
-        int i, j, layer, start, stop;
         int[] layerid = new int[layers + 1];
         int[] id = new int[modules * modules];
 
-
         /* Calculate Layer IDs */
-        for (i = 0; i <= layers; i++) {
+        for (int i = 0; i <= layers; i++) {
             if (ecc_level == 1) {
                 layerid[i] = 3 - (i % 4);
             } else {
@@ -1870,17 +1626,11 @@ public class GridMatrix extends Symbol {
             }
         }
 
-        for (i = 0; i < modules; i++) {
-            for (j = 0; j < modules; j++) {
-                id[(i * modules) + j] = 0;
-            }
-        }
-
         /* Calculate which value goes in each macromodule */
-        start = modules / 2;
-        stop = modules / 2;
-        for (layer = 0; layer <= layers; layer++) {
-            for (i = start; i <= stop; i++) {
+        int start = modules / 2;
+        int stop = modules / 2;
+        for (int layer = 0; layer <= layers; layer++) {
+            for (int i = start; i <= stop; i++) {
                 id[(start * modules) + i] = layerid[layer];
                 id[(i * modules) + start] = layerid[layer];
                 id[((modules - start - 1) * modules) + i] = layerid[layer];
@@ -1891,15 +1641,46 @@ public class GridMatrix extends Symbol {
         }
 
         /* Place the data in the grid */
-        for (i = 0; i < modules; i++) {
-            for (j = 0; j < modules; j++) {
-                if ((id[(i * modules) + j] & 0x02) != 0) {
-                    grid[(((i * 6) + 1) * size) + (j * 6) + 1] = true;
-                }
-                if ((id[(i * modules) + j] & 0x01) != 0) {
-                    grid[(((i * 6) + 1) * size) + (j * 6) + 2] = true;
+        for (int i = 0; i < modules; i++) {
+            for (int j = 0; j < modules; j++) {
+                grid[(((i * 6) + 1) * size) + (j * 6) + 1] = ((id[(i * modules) + j] & 0x02) != 0);
+                grid[(((i * 6) + 1) * size) + (j * 6) + 2] = ((id[(i * modules) + j] & 0x01) != 0);
+            }
+        }
+    }
+
+    /** Encodes the specified string using GB2312, combining double-byte characters into 16-bit values. */
+    private static int[] toGb2312Ints(String s) {
+        try {
+            Charset gb2312 = Charset.forName("GB2312");
+            CharsetEncoder encoder = gb2312.newEncoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT);
+            ByteBuffer buffer = encoder.encode(CharBuffer.wrap(s));
+            byte[] bytes = new byte[buffer.remaining()];
+            buffer.get(bytes);
+            int doubles = 0;
+            for (int i = 0; i < bytes.length; i++) {
+                if ((bytes[i] & 0xFF) >>> 7 == 1) {
+                    doubles++;
                 }
             }
+            int length = bytes.length - (doubles / 2);
+            int[] data = new int[length];
+            for (int i = 0, j = 0; i < bytes.length && j < data.length; i++, j++) {
+                int b = (bytes[i] & 0xFF);
+                if (b >>> 7 == 1) {
+                    // combine two bytes into single 16-bit value
+                    data[j] = (b << 8) + (bytes[i + 1] & 0xFF);
+                    i++;
+                } else {
+                    // single byte character
+                    data[j] = b;
+                }
+            }
+            return data;
+        } catch (UnsupportedCharsetException | CharacterCodingException e) {
+            return null;
         }
     }
 }

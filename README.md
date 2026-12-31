@@ -178,6 +178,7 @@ tests check exact output image pixel values, and there are small differences in 
 #### Okapi Barcode 0.6.1
 - GS1 Composite: improve encoding efficiency
 - GS1 Composite: fix various encoding errors
+- Grid Matrix: fix various encoding errors
 - Code One: fix various encoding errors
 - Various performance improvements
 

@@ -54,7 +54,6 @@ public final class Hexagon {
         return centreY + (OFFSET_Y[vertex] * INK_SPREAD * factor);
     }
 
-    /** {@inheritDoc} */
     @Override
     public boolean equals(Object other) {
         if (!(other instanceof Hexagon)) {
@@ -64,13 +63,11 @@ public final class Hexagon {
         return centreX == h.centreX && centreY == h.centreY && factor == h.factor;
     }
 
-    /** {@inheritDoc} */
     @Override
     public int hashCode() {
         return Objects.hash(centreX, centreY, factor);
     }
 
-    /** {@inheritDoc} */
     @Override
     public String toString() {
         return "Hexagon[centreX=" + centreX + ", centreY=" + centreY + ", factor=" + factor + "]";

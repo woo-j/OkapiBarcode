@@ -52,7 +52,6 @@ public final class Rectangle {
         this.height = height;
     }
 
-    /** {@inheritDoc} */
     @Override
     public boolean equals(Object other) {
         if (!(other instanceof Rectangle)) {
@@ -62,13 +61,11 @@ public final class Rectangle {
         return x == r.x && y == r.y && width == r.width && height == r.height;
     }
 
-    /** {@inheritDoc} */
     @Override
     public int hashCode() {
         return Objects.hash(x, y, width, height);
     }
 
-    /** {@inheritDoc} */
     @Override
     public String toString() {
         return "Rectangle[x=" + x + ", y=" + y + ", width=" + width + ", height=" + height + "]";

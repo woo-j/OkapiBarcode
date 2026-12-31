@@ -37,7 +37,6 @@ public class DrawSymbol extends JPanel {
     /** Serial version UID. */
     private static final long serialVersionUID = 586946142379393170L;
 
-    /** {@inheritDoc} */
     @Override
     public Dimension getPreferredSize() {
         int w = OkapiUI.symbol.getWidth() * OkapiUI.factor;
@@ -45,7 +44,6 @@ public class DrawSymbol extends JPanel {
         return new Dimension(w, h);
     }
 
-    /** {@inheritDoc} */
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);

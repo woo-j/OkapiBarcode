@@ -90,7 +90,6 @@ public final class Java2DRenderer implements SymbolRenderer {
         this.rotation = normalizeRotation(rotation);
     }
 
-    /** {@inheritDoc} */
     @Override
     public void render(Symbol symbol) {
 

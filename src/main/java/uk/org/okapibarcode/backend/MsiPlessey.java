@@ -104,7 +104,6 @@ public class MsiPlessey extends Symbol {
         return moduleWidthRatio;
     }
 
-    /** {@inheritDoc} */
     @Override
     protected void encode() {
 
@@ -216,7 +215,6 @@ public class MsiPlessey extends Symbol {
         return checkDigit;
     }
 
-    /** {@inheritDoc} */
     @Override
     protected double getModuleWidth(int originalWidth) {
         if (originalWidth == 1) {

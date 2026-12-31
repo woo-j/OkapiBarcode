@@ -115,7 +115,6 @@ public class UspsPackage extends Symbol {
         return symbolHeight;
     }
 
-    /** {@inheritDoc} */
     @Override
     protected int[] getCodewords() {
         return getPatternAsCodewords(6);

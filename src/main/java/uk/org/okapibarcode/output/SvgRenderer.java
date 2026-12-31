@@ -102,7 +102,6 @@ public final class SvgRenderer implements SymbolRenderer {
              magnification, paper, ink, xmlProlog, rotation);
     }
 
-    /** {@inheritDoc} */
     @Override
     public void render(Symbol symbol) throws IOException {
 

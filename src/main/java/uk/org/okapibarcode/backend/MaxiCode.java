@@ -318,7 +318,6 @@ public class MaxiCode extends Symbol {
         return true;
     }
 
-    /** {@inheritDoc} */
     @Override
     protected void encode() {
 
@@ -993,14 +992,12 @@ public class MaxiCode extends Symbol {
         return ecc;
     }
 
-    /** {@inheritDoc} */
     @Override
     protected void ensurePlotElementCapacity() {
         // this class uses hexagons instead of rectangles, so pre-size the hexagon list instead
         hexagons.ensureCapacity(33 * 30);
     }
 
-    /** {@inheritDoc} */
     @Override
     protected void plotSymbol() {
 
@@ -1038,7 +1035,6 @@ public class MaxiCode extends Symbol {
         target.add(new Circle(x, y, 1.43 * m));
     }
 
-    /** {@inheritDoc} */
     @Override
     protected int[] getCodewords() {
         return codewords;

@@ -126,7 +126,6 @@ public class Code11 extends Symbol {
         return stopDelimiter;
     }
 
-    /** {@inheritDoc} */
     @Override
     protected void encode() {
 
@@ -199,7 +198,6 @@ public class Code11 extends Symbol {
         return countK % 11;
     }
 
-    /** {@inheritDoc} */
     @Override
     protected double getModuleWidth(int originalWidth) {
         if (originalWidth == 1) {
@@ -209,7 +207,6 @@ public class Code11 extends Symbol {
         }
     }
 
-    /** {@inheritDoc} */
     @Override
     protected int[] getCodewords() {
         return getPatternAsCodewords(6);

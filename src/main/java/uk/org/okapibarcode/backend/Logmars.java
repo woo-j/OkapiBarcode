@@ -71,7 +71,6 @@ public class Logmars extends Symbol {
         return moduleWidthRatio;
     }
 
-    /** {@inheritDoc} */
     @Override
     protected double getModuleWidth(int originalWidth) {
         if (originalWidth == 1) {
@@ -81,7 +80,6 @@ public class Logmars extends Symbol {
         }
     }
 
-    /** {@inheritDoc} */
     @Override
     protected void encode() {
 

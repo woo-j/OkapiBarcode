@@ -113,7 +113,6 @@ public class Code93 extends Symbol {
         return startStopDelimiter;
     }
 
-    /** {@inheritDoc} */
     @Override
     protected void encode() {
 
@@ -199,7 +198,6 @@ public class Code93 extends Symbol {
         return buffer.toString();
     }
 
-    /** {@inheritDoc} */
     @Override
     protected int[] getCodewords() {
         return getPatternAsCodewords(6);

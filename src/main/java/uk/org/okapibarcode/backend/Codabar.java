@@ -67,7 +67,6 @@ public class Codabar extends Symbol {
         return moduleWidthRatio;
     }
 
-    /** {@inheritDoc} */
     @Override
     protected void encode() {
 
@@ -88,7 +87,6 @@ public class Codabar extends Symbol {
         rowCount = 1;
     }
 
-    /** {@inheritDoc} */
     @Override
     protected double getModuleWidth(int originalWidth) {
         if (originalWidth == 1) {
@@ -98,7 +96,6 @@ public class Codabar extends Symbol {
         }
     }
 
-    /** {@inheritDoc} */
     @Override
     protected int[] getCodewords() {
         return getPatternAsCodewords(8);

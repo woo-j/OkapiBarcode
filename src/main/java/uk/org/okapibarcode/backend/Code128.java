@@ -907,7 +907,6 @@ public class Code128 extends Symbol {
         return w + 1;
     }
 
-    /** {@inheritDoc} */
     @Override
     protected int[] getCodewords() {
         return getPatternAsCodewords(6);

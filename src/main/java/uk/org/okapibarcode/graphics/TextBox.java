@@ -58,7 +58,6 @@ public final class TextBox {
         this.alignment = Objects.requireNonNull(alignment);
     }
 
-    /** {@inheritDoc} */
     @Override
     public boolean equals(Object other) {
         if (!(other instanceof TextBox)) {
@@ -68,13 +67,11 @@ public final class TextBox {
         return x == t.x && y == t.y && width == t.width && Objects.equals(text, t.text) && alignment == t.alignment;
     }
 
-    /** {@inheritDoc} */
     @Override
     public int hashCode() {
         return Objects.hash(x, y, width, text, alignment);
     }
 
-    /** {@inheritDoc} */
     @Override
     public String toString() {
         return "TextBox[x=" + x + ", y=" + y + ", width=" + width + ", text=" + text + ", alignment=" + alignment + "]";

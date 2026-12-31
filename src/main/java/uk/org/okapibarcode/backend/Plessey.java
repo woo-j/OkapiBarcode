@@ -67,7 +67,6 @@ public class Plessey extends Symbol {
         return moduleWidthRatio;
     }
 
-    /** {@inheritDoc} */
     @Override
     protected void encode() {
 
@@ -129,7 +128,6 @@ public class Plessey extends Symbol {
         rowCount = 1;
     }
 
-    /** {@inheritDoc} */
     @Override
     protected double getModuleWidth(int originalWidth) {
         if (originalWidth == 1) {

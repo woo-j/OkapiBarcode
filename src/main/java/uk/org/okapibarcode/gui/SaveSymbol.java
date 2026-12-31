@@ -36,7 +36,6 @@ public class SaveSymbol extends JPanel {
     /** Serial version UID. */
     private static final long serialVersionUID = 8948804628452979514L;
 
-    /** {@inheritDoc} */
     @Override
     public Dimension getPreferredSize() {
         int w = OkapiUI.symbol.getWidth() * OkapiUI.factor;
@@ -44,7 +43,6 @@ public class SaveSymbol extends JPanel {
         return new Dimension(w, h);
     }
 
-    /** {@inheritDoc} */
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);

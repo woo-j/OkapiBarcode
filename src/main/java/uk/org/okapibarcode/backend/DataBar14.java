@@ -99,7 +99,6 @@ public class DataBar14 extends Symbol {
         this.mode = mode;
     }
 
-    /** {@inheritDoc} */
     @Override
     public void setDataType(DataType dummy) {
         // Do nothing!

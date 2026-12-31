@@ -69,7 +69,6 @@ public final class Color {
         this.blue = Integer.parseInt(rrggbb.substring(4, 6), 16);
     }
 
-    /** {@inheritDoc} */
     @Override
     public boolean equals(Object other) {
         if (!(other instanceof Color)) {
@@ -79,13 +78,11 @@ public final class Color {
         return red == c.red && green == c.green && blue == c.blue;
     }
 
-    /** {@inheritDoc} */
     @Override
     public int hashCode() {
         return Objects.hash(red, green, blue);
     }
 
-    /** {@inheritDoc} */
     @Override
     public String toString() {
         return "Color[red=" + red + ", green=" + green + ", blue=" + blue + "]";

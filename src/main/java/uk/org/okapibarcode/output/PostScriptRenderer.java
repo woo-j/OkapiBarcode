@@ -95,7 +95,6 @@ public final class PostScriptRenderer implements SymbolRenderer {
              magnification, paper, ink, rotation);
     }
 
-    /** {@inheritDoc} */
     @Override
     public void render(Symbol symbol) throws IOException {
 

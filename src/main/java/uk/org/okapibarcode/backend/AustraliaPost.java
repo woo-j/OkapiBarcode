@@ -166,7 +166,6 @@ public class AustraliaPost extends Symbol {
         return mode;
     }
 
-    /** {@inheritDoc} */
     @Override
     protected void encode() {
 
@@ -311,7 +310,7 @@ public class AustraliaPost extends Symbol {
         rowCount = 1;
     }
 
-    private CharSequence calcReedSolomon(CharSequence oldBarStateValues) {
+    private static CharSequence calcReedSolomon(CharSequence oldBarStateValues) {
 
         /* Adds Reed-Solomon error correction to auspost */
 
@@ -337,11 +336,10 @@ public class AustraliaPost extends Symbol {
         return newBarStateValues;
     }
 
-    private int barStateToDecimal(char oldBarStateValues, int shift) {
+    private static int barStateToDecimal(char oldBarStateValues, int shift) {
         return (oldBarStateValues - '0') << shift;
     }
 
-    /** {@inheritDoc} */
     @Override
     protected void plotSymbol() {
 

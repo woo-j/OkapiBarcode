@@ -115,7 +115,6 @@ public class Code3Of9Extended extends Symbol {
         rowCount = 1;
     }
 
-    /** {@inheritDoc} */
     @Override
     protected double getModuleWidth(int originalWidth) {
         if (originalWidth == 1) {

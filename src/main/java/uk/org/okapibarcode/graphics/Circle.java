@@ -35,7 +35,6 @@ public final class Circle {
         this.radius = radius;
     }
 
-    /** {@inheritDoc} */
     @Override
     public boolean equals(Object other) {
         if (!(other instanceof Circle)) {
@@ -45,13 +44,11 @@ public final class Circle {
         return centreX == c.centreX && centreY == c.centreY && radius == c.radius;
     }
 
-    /** {@inheritDoc} */
     @Override
     public int hashCode() {
         return Objects.hash(centreX, centreY, radius);
     }
 
-    /** {@inheritDoc} */
     @Override
     public String toString() {
         return "Circle[centreX=" + centreX + ", centreY=" + centreY + ", radius=" + radius + "]";

@@ -501,7 +501,7 @@ public class AztecCode extends Symbol {
      * @param messageId the unique message ID for the series that this symbol is part of
      */
     public void setStructuredAppendMessageId(String messageId) {
-        if (messageId != null && !messageId.matches("^[\\x21-\\x7F]+$")) {
+        if (messageId != null && !messageId.matches("^[\\x21-\\x7E]+$")) {
             throw new IllegalArgumentException("Invalid Aztec Code structured append message ID: " + messageId);
         }
         this.structuredAppendMessageId = messageId;

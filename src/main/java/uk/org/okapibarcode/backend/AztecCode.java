@@ -1042,6 +1042,7 @@ public class AztecCode extends Symbol {
         info("Encoding: ");
         curtable = 1; /* start with 1 table */
         lasttable = 1;
+        int byteShiftEnd = -1;
 
         /* Optional structured append start flag (Section 8 of spec) */
         if (prefix != null) {
@@ -1053,7 +1054,7 @@ public class AztecCode extends Symbol {
 
         for (i = 0; i < maplength; i++) {
             newtable = curtable;
-            if ((typemap[i] != curtable) && (charmap[i] < 400)) {
+            if ((typemap[i] != curtable || i == byteShiftEnd) && (charmap[i] < 400)) {
                 /* Change table */
                 if (curtable == 32) {
                     /* If ending binary mode the current table is the same as when entering binary mode */
@@ -1427,14 +1428,12 @@ public class AztecCode extends Symbol {
                                     break;
                             }
 
+                            /* Count the bytes; each byte shift can contain at most 2078 bytes, so longer runs are split */
                             bytes = 0;
-                            while (i + bytes < maplength && typemap[i + bytes] == 32) {
+                            while (bytes < 2078 && i + bytes < maplength && typemap[i + bytes] == 32) {
                                 bytes++;
                             }
-
-                            if (bytes > 2079) {
-                                throw OkapiInputException.inputTooLong();
-                            }
+                            byteShiftEnd = i + bytes;
 
                             if (bytes > 31) {
                                 /* Put 00000 followed by 11-bit number of bytes less 31 */

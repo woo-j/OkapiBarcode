@@ -406,7 +406,7 @@ public class SymbolTest {
         } else if (symbol instanceof AztecCode aztec) {
             if (aztec.getStructuredAppendTotal() > 1 || aztec.getStructuredAppendForced()) {
                 // remove first two characters, which actually represent the structured append position
-                // and total count information also remove the message ID and the surrounding space
+                // and total count information; also remove the message ID and the surrounding space
                 // characters, if there was a message ID
                 String messageId = aztec.getStructuredAppendMessageId();
                 int skip = 2 + (messageId != null ? messageId.length() + 2 : 0);
@@ -522,29 +522,39 @@ public class SymbolTest {
      */
     public static void verifyMetadata(Symbol symbol, Result result) {
 
-        if (symbol instanceof Pdf417) {
-            Pdf417 pdf417 = (Pdf417) symbol;
-            if (pdf417.getStructuredAppendTotal() > 1) {
-                // verify Macro PDF417 metadata
+        if (symbol instanceof Pdf417 pdf417) {
+            if (pdf417.getStructuredAppendTotal() > 1 || pdf417.getStructuredAppendForced()) {
                 PDF417ResultMetadata metadata = (PDF417ResultMetadata) result.getResultMetadata().get(ResultMetadataType.PDF417_EXTRA_METADATA);
                 assertEquals(pdf417.getStructuredAppendFileId(), metadata.getFileId());
                 assertEquals(pdf417.getStructuredAppendPosition() - 1, metadata.getSegmentIndex());
                 assertEquals(pdf417.getStructuredAppendPosition() == pdf417.getStructuredAppendTotal(), metadata.isLastSegment());
-                assertEquals(pdf417.getStructuredAppendFileName(), metadata.getFileName());
                 assertEquals(pdf417.getStructuredAppendIncludeSegmentCount() ? pdf417.getStructuredAppendTotal() : -1, metadata.getSegmentCount());
+                String expectedFileName = pdf417.getStructuredAppendFileName();
+                if (expectedFileName != null && expectedFileName.isEmpty()) {
+                    expectedFileName = null;
+                }
+                assertEquals(expectedFileName, metadata.getFileName());
             }
         }
 
-        if (symbol instanceof Upc) {
-            Upc upc = (Upc) symbol;
+        if (symbol instanceof AztecCode aztec) {
+            if (aztec.getStructuredAppendTotal() > 1 || aztec.getStructuredAppendForced()) {
+                String messageId = aztec.getStructuredAppendMessageId();
+                char position = (char) ('A' + aztec.getStructuredAppendPosition() - 1);
+                char total = (char) ('A' + aztec.getStructuredAppendTotal() - 1);
+                String header = (messageId != null ? " " + messageId + " " : "") + position + total;
+                assertTrue(result.getText().startsWith(header));
+            }
+        }
+
+        if (symbol instanceof Upc upc) {
             if (upc.getAddOnContent() != null) {
                 String extension = (String) result.getResultMetadata().get(ResultMetadataType.UPC_EAN_EXTENSION);
                 assertEquals(upc.getAddOnContent(), extension);
             }
         }
 
-        if (symbol instanceof Ean) {
-            Ean ean = (Ean) symbol;
+        if (symbol instanceof Ean ean) {
             if (ean.getAddOnContent() != null) {
                 String extension = (String) result.getResultMetadata().get(ResultMetadataType.UPC_EAN_EXTENSION);
                 assertEquals(ean.getAddOnContent(), extension);

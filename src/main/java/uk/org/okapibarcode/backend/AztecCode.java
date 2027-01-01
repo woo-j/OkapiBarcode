@@ -17,7 +17,6 @@
 package uk.org.okapibarcode.backend;
 
 import static java.nio.charset.StandardCharsets.US_ASCII;
-import static uk.org.okapibarcode.util.Arrays.insertArray;
 
 /**
  * <p>Implements Aztec Code bar code symbology according to ISO/IEC 24778:2008.
@@ -564,18 +563,19 @@ public class AztecCode extends Symbol {
 
         /* Optional structured append (Section 8 of spec) */
         /* ML + UL start flag handled later, not part of data */
+        int[] prefix = null;
         if (structuredAppendTotal != 1 || structuredAppendForced) {
-            StringBuilder prefix = new StringBuilder();
+            StringBuilder s = new StringBuilder();
             if (structuredAppendMessageId != null) {
-                prefix.append(' ').append(structuredAppendMessageId).append(' ');
+                s.append(' ').append(structuredAppendMessageId).append(' ');
             }
-            prefix.append((char) (structuredAppendPosition + 64)); // 1-26 as A-Z
-            prefix.append((char) (structuredAppendTotal + 64)); // 1-26 as A-Z
-            int[] prefixArray = toBytes(prefix.toString(), US_ASCII);
-            inputData = insertArray(inputData, 0, prefixArray);
+            s.append((char) (structuredAppendPosition + 64)); // 1-26 as A-Z
+            s.append((char) (structuredAppendTotal + 64)); // 1-26 as A-Z
+            prefix = toBytes(s.toString(), US_ASCII);
         }
 
-        CharSequence binaryString = generateAztecBinary();
+        /* Build the Aztec binary bit stream on which the codewords will be based */
+        CharSequence binaryString = generateAztecBinary(prefix);
         int dataLength = binaryString.length();
 
         if (preferredSize == 0) {
@@ -772,18 +772,22 @@ public class AztecCode extends Symbol {
         return dataBitCapacity;
     }
 
-    private CharSequence generateAztecBinary() {
+    private CharSequence generateAztecBinary(int[] prefix) {
 
         /* Encode input data into a binary string */
         int i, j, k, bytes;
         int curtable, newtable, lasttable, chartype, maplength, blocks;
-        int[] charmap = new int[(2 * inputData.length) + 4]; // include space for possible GS1 and ECI indicators
-        int[] typemap = new int[(2 * inputData.length) + 4]; // include space for possible GS1 and ECI indicators
-        int[] blockType = new int[inputData.length + 1];
-        int[] blockLength = new int[inputData.length + 1];
+        int length = (prefix != null ? prefix.length : 0) + inputData.length;
+        int[] charmap = new int[(2 * length) + 4]; // include space for possible GS1 and ECI indicators
+        int[] typemap = new int[(2 * length) + 4]; // include space for possible GS1 and ECI indicators
+        int[] blockType = new int[length + 1];
+        int[] blockLength = new int[length + 1];
 
-        /* Lookup input string in encoding table */
+        /* Add structured append prefix, if needed */
         maplength = 0;
+        if (prefix != null) {
+            maplength = mapInputData(prefix, charmap, typemap, maplength);
+        }
 
         /* Add FNC1 to beginning of GS1 messages */
         if (inputDataType == DataType.GS1) {
@@ -816,23 +820,7 @@ public class AztecCode extends Symbol {
         }
 
         /** Add message data */
-        for (i = 0; i < inputData.length; i++) {
-            if (inputData[i] == FNC1) {
-                /* FNC1 represented by FLG(0) */
-                charmap[maplength] = 0; // FLG
-                typemap[maplength++] = 8; // PUNC
-                charmap[maplength] = 400; // (0)
-                typemap[maplength++] = 8; // PUNC
-            } else {
-                if ((inputData[i] > 0x7F) || (inputData[i] == 0x00)) {
-                    charmap[maplength] = inputData[i];
-                    typemap[maplength++] = 32; //BINARY
-                } else {
-                    charmap[maplength] = AZTEC_SYMBOL_CHAR[inputData[i]];
-                    typemap[maplength++] = AZTEC_CODE_SET[inputData[i]];
-                }
-            }
-        }
+        maplength = mapInputData(inputData, charmap, typemap, maplength);
 
         /* Look for double character encoding possibilities */
         for (i = 0; i + 1 < maplength; i++) {
@@ -1056,7 +1044,7 @@ public class AztecCode extends Symbol {
         lasttable = 1;
 
         /* Optional structured append start flag (Section 8 of spec) */
-        if (structuredAppendTotal != 1 || structuredAppendForced) {
+        if (prefix != null) {
             binaryString.append(PENTBIT[29]);
             info("ML ");
             binaryString.append(PENTBIT[29]);
@@ -1516,6 +1504,28 @@ public class AztecCode extends Symbol {
         infoLine();
 
         return binaryString;
+    }
+
+    /** Adds the specified input data to the specified encoding maps. */
+    private static int mapInputData(int[] data, int[] charmap, int[] typemap, int maplength) {
+        for (int i = 0; i < data.length; i++) {
+            if (data[i] == FNC1) {
+                /* FNC1 represented by FLG(0) */
+                charmap[maplength] = 0; // FLG
+                typemap[maplength++] = 8; // PUNC
+                charmap[maplength] = 400; // (0)
+                typemap[maplength++] = 8; // PUNC
+            } else {
+                if ((data[i] > 0x7F) || (data[i] == 0x00)) {
+                    charmap[maplength] = data[i];
+                    typemap[maplength++] = 32; // BINARY
+                } else {
+                    charmap[maplength] = AZTEC_SYMBOL_CHAR[data[i]];
+                    typemap[maplength++] = AZTEC_CODE_SET[data[i]];
+                }
+            }
+        }
+        return maplength;
     }
 
     /** Adjusts bit stream so that no codewords are all 0s or all 1s, per Section 7.3.1.2 */

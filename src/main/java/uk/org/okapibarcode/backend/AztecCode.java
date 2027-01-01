@@ -1563,7 +1563,7 @@ public class AztecCode extends Symbol {
         int adjustedLength = adjustedString.length();
         int remainder = adjustedLength % codewordSize;
         int padBits = codewordSize - remainder;
-        if (padBits == codewordSize) {
+        if (padBits == codewordSize && adjustedLength > 0) {
             padBits = 0;
         }
         for (int i = 0; i < padBits; i++) {

@@ -327,11 +327,8 @@ public class SymbolTest {
                 // ZXing does not currently support non-interleaved 2-of-5 variants
                 return new ITFReader();
             }
-        } else if (symbol instanceof AztecCode &&
-                  !symbol.getReaderInit() &&
-                  !symbol.getContent().isEmpty()) {
+        } else if (symbol instanceof AztecCode && !symbol.getReaderInit()) {
             // ZXing does not currently support reader initialization in Aztec Code symbols
-            // ZXing cannot find symbols if they don't contain any actual data
             return new AztecReader();
         } else if (symbol instanceof QrCode) {
             return new QRCodeReader();
